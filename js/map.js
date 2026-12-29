@@ -155,6 +155,22 @@
     const rainPoints = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0x9ec8ff, size: 0.14, transparent: true, opacity: 0.52 }));
     scene.add(rainPoints);
 
-    return { colliders, fireGeo, FIRE_CNT, rainGeo, RAIN_CNT, rainPoints };
+    // 3D Gradient Sky Dome
+    const skyMat = new THREE.MeshBasicMaterial({ map: tex.skyNight, side: THREE.BackSide, fog: false });
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(185, 24, 16), skyMat);
+    scene.add(skyDome);
+
+    // Distant Bermuda Mountain Silhouettes
+    const hillMat = new THREE.MeshStandardMaterial({ color: 0x162235, roughness: 0.95 });
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2;
+      const dist = ARENA_HALF + 28 + (i % 3) * 10;
+      const h = 18 + (i % 4) * 9;
+      const hill = new THREE.Mesh(new THREE.ConeGeometry(26 + (i % 3) * 8, h, 7), hillMat);
+      hill.position.set(Math.cos(ang) * dist, h / 2 - 2, Math.sin(ang) * dist);
+      scene.add(hill);
+    }
+
+    return { colliders, fireGeo, FIRE_CNT, rainGeo, RAIN_CNT, rainPoints, skyMat };
   };
 })();

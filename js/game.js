@@ -32,22 +32,22 @@
   // Weapon Definitions (AK-47, MP40, AWM Sniper)
   const WEAPONS = {
     ak47: {
-      name: 'AK-47', mode: 'AUTO', rate: 0.14, recoil: 0.045,
+      name: 'AK-47', mode: 'AUTO', rate: 0.14, recoil: 0.045, magSize: 30, reloadTime: 1.4,
       bodyDmg: [36, 46], headDmg: [98, 118], tracer: 0xffe066,
       zoomFov: 44, scopeTag: '2X AK-47', color: 0xffb824, barrelLen: 0.36
     },
     mp40: {
-      name: 'MP40', mode: 'RAPID SMG', rate: 0.075, recoil: 0.028,
+      name: 'MP40', mode: 'RAPID SMG', rate: 0.075, recoil: 0.028, magSize: 32, reloadTime: 1.2,
       bodyDmg: [22, 29], headDmg: [62, 76], tracer: 0x5ceeff,
       zoomFov: 48, scopeTag: '2X MP40', color: 0x38bdf8, barrelLen: 0.22
     },
     awm: {
-      name: 'AWM', mode: 'SNIPER', rate: 0.92, recoil: 0.11,
+      name: 'AWM', mode: 'SNIPER', rate: 0.92, recoil: 0.11, magSize: 5, reloadTime: 1.8,
       bodyDmg: [130, 155], headDmg: [360, 410], tracer: 0xff5a36,
       zoomFov: 20, scopeTag: '6X AWM', color: 0x22c55e, barrelLen: 0.58
     },
     m1887: {
-      name: 'M1887 GOLD', mode: 'SHOTGUN', rate: 0.58, recoil: 0.095,
+      name: 'M1887 GOLD', mode: 'SHOTGUN', rate: 0.58, recoil: 0.095, magSize: 2, reloadTime: 1.3,
       bodyDmg: [34, 42], headDmg: [82, 98], pellets: 5, spread: 0.055,
       tracer: 0xffd43b, zoomFov: 56, scopeTag: 'IRON M1887', color: 0xfacc15, barrelLen: 0.30
     }
@@ -127,7 +127,9 @@
   let wave = 1, kills = 0, headshots = 0, totalDamage = 0, matchStartTime = 0;
   let zoneRadius = 60, zoneTarget = 58, zoneDmgTimer = 0;
   let inJeep = false, bossFireballs = [], weatherMode = 'night', gameMode = 'classic';
-  let parachuting = false, emoteTimer = 0;
+  let parachuting = false, emoteTimer = 0, crouching = false;
+  let ammoMap = { ak47: 30, mp40: 32, awm: 5, m1887: 2 };
+  let reloadTimer = 0, reloadDur = 1.4;
 
   // Persistent Gold Coins & Shop Skins
   const SHOP_ITEMS = [
@@ -168,6 +170,21 @@
   function setGameMode(m) {
     gameMode = m;
     document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === m));
+  }
+  function startReload() {
+    if (!playing || reloadTimer > 0) return;
+    const w = WEAPONS[curWpnKey];
+    if (ammoMap[curWpnKey] >= w.magSize) return;
+    reloadDur = w.reloadTime || 1.4;
+    reloadTimer = reloadDur;
+    if (scoped) setScoped(false);
+    SFX.reload();
+    showToast(`RELOADING ${w.name}...`);
+  }
+  function toggleCrouch() {
+    if (!playing || parachuting || inJeep) return;
+    crouching = !crouching;
+    $('btn-crouch').classList.toggle('active', crouching);
   }
   function triggerEmote() {
     if (!playing || parachuting || inJeep || emoteTimer > 0) return;
@@ -233,18 +250,21 @@
       hemiLight.color.setHex(0xffffff); hemiLight.groundColor.setHex(0x475569); hemiLight.intensity = 1.25;
       moonDir.color.setHex(0xfffbeb); moonDir.intensity = 1.15;
       if (mapData.rainPoints) mapData.rainPoints.visible = false;
+      if (mapData.skyMat) mapData.skyMat.map = tex.skyDay;
     } else if (mode === 'sunset') {
       scene.background.setHex(0x451a3b);
       scene.fog.color.setHex(0x9a3412); scene.fog.density = 0.0095;
       hemiLight.color.setHex(0xfdba74); hemiLight.groundColor.setHex(0x3b1d2a); hemiLight.intensity = 0.95;
       moonDir.color.setHex(0xfb923c); moonDir.intensity = 1.05;
       if (mapData.rainPoints) mapData.rainPoints.visible = false;
+      if (mapData.skyMat) mapData.skyMat.map = tex.skySunset;
     } else {
       scene.background.setHex(0x070a14);
       scene.fog.color.setHex(0x090d1b); scene.fog.density = 0.011;
       hemiLight.color.setHex(0x4c6ca8); hemiLight.groundColor.setHex(0x1a1d28); hemiLight.intensity = 0.88;
       moonDir.color.setHex(0x9ec0ff); moonDir.intensity = 0.78;
       if (mapData.rainPoints) mapData.rainPoints.visible = true;
+      if (mapData.skyMat) mapData.skyMat.map = tex.skyNight;
     }
   }
   function toggleJeep() {
@@ -328,7 +348,7 @@
     if (playerHero.gunAccent) playerHero.gunAccent.material.color.setHex(col);
     gunBarrel.scale.z = w.barrelLen / 0.36;
     gunScope.visible = (key === 'awm');
-    $('ammo-lbl').textContent = `${w.name} • ${w.mode}`;
+    $('ammo-lbl').textContent = `${w.name} • ${ammoMap[key]}/${w.magSize}`;
     $('scope-tag').textContent = w.scopeTag;
     document.querySelectorAll('.wpn-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.wpn === key);
@@ -648,12 +668,15 @@
   }
 
   function fireGun() {
-    if (!playing || fireCooldown > 0) return;
+    if (!playing || fireCooldown > 0 || reloadTimer > 0) return;
     const w = WEAPONS[curWpnKey];
+    if (ammoMap[curWpnKey] <= 0) { startReload(); return; }
+    ammoMap[curWpnKey]--;
     fireCooldown = w.rate; recoilKick = w.recoil;
     muzzleFlash.material.opacity = 0.95; muzzleLight.intensity = curWpnKey === 'awm' ? 8.5 : 5.5;
     if (curWpnKey === 'awm' || curWpnKey === 'm1887') screenShake = Math.max(screenShake, 0.14);
     SFX.shoot(curWpnKey);
+    if (ammoMap[curWpnKey] <= 0) setTimeout(startReload, 120);
 
     const targets = [];
     enemies.forEach((e) => {
@@ -747,6 +770,8 @@
     $('gloo-cnt').textContent = glooLeft; $('med-cnt').textContent = medLeft;
     if ($('nade-cnt')) $('nade-cnt').textContent = nadeLeft;
     $('zone-lbl').textContent = `SAFE ZONE: ${Math.round((zoneRadius / 60) * 100)}%`;
+    const cw = WEAPONS[curWpnKey];
+    $('ammo-lbl').textContent = reloadTimer > 0 ? `RELOADING...` : `${cw.name} • ${ammoMap[curWpnKey]}/${cw.magSize}`;
 
     const alokBtn = $('btn-alok'), alokLbl = $('alok-cd');
     if (alokActive > 0) {
@@ -808,6 +833,7 @@
     squadBot.group.position.set(-3.2, 0, 26); squadBot.group.visible = true; squadBot.shootTimer = 0.8;
     applyEquippedSkins();
     hp = maxHp; glooLeft = 5; medLeft = 4; nadeLeft = 3; medTimer = 0;
+    ammoMap = { ak47: 30, mp40: 32, awm: 5, m1887: 2 }; reloadTimer = 0; crouching = false; $('btn-crouch').classList.remove('active');
     streakCount = 0; streakTimer = 0; screenShake = 0;
     $('streak-banner').classList.remove('show');
     alokActive = 0; alokCooldown = 0; alokRing.visible = false;
@@ -851,6 +877,10 @@
   $('btn-drive').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); SFX.ensure(); toggleJeep(); }, { passive: false });
   document.querySelectorAll('.mode-btn').forEach((b) => b.addEventListener('click', () => { SFX.ensure(); setGameMode(b.dataset.mode); }));
   $('btn-emote').addEventListener('click', (e) => { e.stopPropagation(); SFX.ensure(); triggerEmote(); });
+  $('btn-reload').addEventListener('click', (e) => { e.stopPropagation(); SFX.ensure(); startReload(); });
+  $('btn-reload').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); SFX.ensure(); startReload(); }, { passive: false });
+  $('btn-crouch').addEventListener('click', (e) => { e.stopPropagation(); SFX.ensure(); toggleCrouch(); });
+  $('btn-crouch').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); SFX.ensure(); toggleCrouch(); }, { passive: false });
   $('btn-emote').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); SFX.ensure(); triggerEmote(); }, { passive: false });
   applyEquippedSkins(); renderShop(); updateRankUI();
   $('btn-cam').addEventListener('click', (e) => { e.stopPropagation(); SFX.ensure(); toggleTPP(); });
@@ -934,6 +964,8 @@
     if (e.code === 'KeyC') toggleTPP();
     if (e.code === 'KeyV') toggleJeep();
     if (e.code === 'KeyB') triggerEmote();
+    if (e.code === 'KeyX') startReload();
+    if (e.code === 'KeyZ' || e.code === 'ShiftLeft') toggleCrouch();
     if (e.code === 'KeyF') setScoped(!scoped);
     if (e.code === 'KeyR') activateAlok();
     if (e.code === 'KeyG') throwGrenade();
@@ -1073,7 +1105,8 @@
       }
     } else {
       playerVy -= 19.5 * dt; playerPos.y += playerVy * dt;
-      if (playerPos.y <= 1.72) { playerPos.y = 1.72; playerVy = 0; onGround = true; }
+      const targetY = crouching ? 1.08 : 1.72;
+      if (playerPos.y <= targetY) { playerPos.y = targetY; playerVy = 0; onGround = true; }
     }
 
     if (zoneRadius > zoneTarget) zoneRadius = Math.max(zoneTarget, zoneRadius - 0.85 * dt);
@@ -1091,6 +1124,13 @@
       if (medTimer <= 0) { hp = Math.min(maxHp, hp + 75); $('med-progress-wrap').style.opacity = '0'; pulseScreen('heal-vignette', 320); showToast('+75 HP RESTORED!'); updateHud(); }
     }
 
+    if (reloadTimer > 0) {
+      reloadTimer = Math.max(0, reloadTimer - dt);
+      if (reloadTimer <= 0) {
+        ammoMap[curWpnKey] = WEAPONS[curWpnKey].magSize;
+        showToast(`${WEAPONS[curWpnKey].name} RELOADED!`);
+      }
+    }
     fireCooldown = Math.max(0, fireCooldown - dt);
     if (isFiring) fireGun();
     recoilKick = Math.max(0, recoilKick - dt * 0.28);
@@ -1098,7 +1138,7 @@
     muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 45);
     const bob = mag > 0.1 ? Math.sin(now * 0.012) * 0.016 : 0;
     gunGroup.position.set(0.28, -0.26 + bob, -0.45 + recoilKick * 1.6);
-    gunGroup.rotation.x = recoilKick * 2.2;
+    gunGroup.rotation.x = recoilKick * 2.2 + (reloadTimer > 0 ? -0.58 : 0);
 
     // Airdrop countdown & animation
     if (!airdropDropped) {

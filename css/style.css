@@ -398,3 +398,18 @@ canvas { display: block; width: 100%; height: 100%; }
   color: #e0f2fe; font-size: 13px; font-weight: 900; letter-spacing: 1px;
   pointer-events: none; z-index: 19; display: none;
 }
+
+#btn-reload {
+  right: 262px; bottom: 26px; width: 54px; height: 54px;
+  background: radial-gradient(circle at 30% 30%, #60a5fa, #1d4ed8);
+  border-color: #bfdbfe; font-size: 9px;
+}
+#btn-crouch {
+  right: 262px; bottom: 92px; width: 54px; height: 54px;
+  background: radial-gradient(circle at 30% 30%, #94a3b8, #334155);
+  border-color: #e2e8f0; font-size: 9px;
+}
+#btn-crouch.active {
+  background: radial-gradient(circle at 30% 30%, #facc15, #a16207);
+  border-color: #fef08a;
+}

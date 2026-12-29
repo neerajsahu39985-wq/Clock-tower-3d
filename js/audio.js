@@ -105,6 +105,10 @@
     fireball() { playNoise(0.32, 0.24, 480); playTone(240, 68, 0.3, 'sawtooth', 0.2); },
     emote() { [523, 659, 784, 659, 1046, 1175].forEach((f, i) => setTimeout(() => playTone(f, f * 1.04, 0.16, 'triangle', 0.16), i * 85)); },
     zombie() { playTone(145, 78, 0.36, 'sawtooth', 0.12); },
-    chuteOpen() { playNoise(0.4, 0.18, 600); playTone(220, 120, 0.3, 'sine', 0.12); }
+    chuteOpen() { playNoise(0.4, 0.18, 600); playTone(220, 120, 0.3, 'sine', 0.12); },
+    reload() {
+      playTone(420, 260, 0.08, 'triangle', 0.12);
+      setTimeout(() => playTone(620, 880, 0.1, 'triangle', 0.14), 220);
+    }
   };
 })();
