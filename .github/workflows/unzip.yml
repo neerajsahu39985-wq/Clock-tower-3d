@@ -1,0 +1,24 @@
+name: Auto Unzip Game
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract ZIP
+        run: |
+          ZIP=$(ls *.zip 2>/dev/null | head -n 1)
+          if [ -n "$ZIP" ]; then
+            unzip -o "$ZIP" -d temp_extract
+            cp -r temp_extract/clock-tower-3d/. . 2>/dev/null || cp -r temp_extract/. .
+            rm -rf temp_extract "$ZIP"
+            git config user.name "github-actions"
+            git config user.email "actions@github.com"
+            git add -A
+            git commit -m "Auto extracted game files"
+            git push
+          fi
