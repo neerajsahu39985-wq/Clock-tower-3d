@@ -203,7 +203,7 @@
 
     const maxH = isBoss ? 380 : (115 + (wave - 1) * 22);
     const eObj = {
-      group: g, body: vis.body, head: vis.head, mixer: vis.mixer,
+      group: g, body: vis.body, head: vis.head, mixer: vis.mixer, rig: vis.rig,
       flashMat: vis.flashMat, limbs: vis.limbs,
       hpSprite, hpC, hpTex, hp: maxH, maxHp: maxH, isBoss,
       speed: isBoss ? 3.7 : (3.0 + wave * 0.45 + Math.random() * 0.6),
@@ -610,9 +610,11 @@
       e.group.position.x = Math.max(-ARENA_HALF + 2, Math.min(ARENA_HALF - 2, e.group.position.x));
       e.group.position.z = Math.max(-ARENA_HALF + 2, Math.min(ARENA_HALF - 2, e.group.position.z));
 
-      // Animate humanoid legs & arms while moving
-      if (e.limbs) {
-        e.walkPhase += dt * e.speed * 2.4;
+      // Animate real rigged GLB skeleton bones OR fallback humanoid limbs while running
+      e.walkPhase += dt * e.speed * 2.5;
+      if (e.rig) {
+        window.ModelLoader.updateProceduralRig(e.rig, e.walkPhase, e.isBoss);
+      } else if (e.limbs) {
         const sw = Math.sin(e.walkPhase) * 0.55;
         e.limbs.legL.rotation.x = sw;
         e.limbs.legR.rotation.x = -sw;

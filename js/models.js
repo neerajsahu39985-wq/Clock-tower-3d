@@ -1,6 +1,8 @@
 (function () {
-  // Automatically loads real animated 3D human characters from models/enemy.glb and models/boss.glb
-  // Uses THREE.SkeletonUtils.clone so multiple rigged SkinnedMesh enemies animate independently!
+  // Loads real 3D human characters from models/enemy.glb and models/boss.glb.
+  // If the GLB has a real multi-frame animation (duration > 0.05s), plays it via AnimationMixer.
+  // If the GLB is a rigged T-pose/A-pose (static 1-frame), automatically animates its real Mixamo bones
+  // with natural running legs, bending knees, lowered combat arms, torso lean, and hip bounce!
   const cache = { enemy: null, boss: null };
 
   function tryLoadGLB(path, key) {
@@ -17,10 +19,83 @@
     );
   }
 
+  function findBones(root) {
+    const bones = {};
+    const matchers = [
+      ['hips', /hips/i],
+      ['spine', /spine($|_|\d)/i],
+      ['leftUpLeg', /left.*upleg/i],
+      ['leftLeg', /left.*(?<!up)leg/i],
+      ['rightUpLeg', /right.*upleg/i],
+      ['rightLeg', /right.*(?<!up)leg/i],
+      ['leftArm', /left.*(?<!fore)arm/i],
+      ['leftForeArm', /left.*forearm/i],
+      ['rightArm', /right.*(?<!fore)arm/i],
+      ['rightForeArm', /right.*forearm/i],
+      ['rightHand', /right.*hand($|_\d+$)/i]
+    ];
+    root.traverse((obj) => {
+      if (!obj.name) return;
+      for (const [key, rx] of matchers) {
+        if (!bones[key] && rx.test(obj.name)) {
+          bones[key] = {
+            node: obj,
+            baseQ: obj.quaternion.clone(),
+            basePos: obj.position.clone()
+          };
+        }
+      }
+    });
+    return bones;
+  }
+
+  // Reusable math objects (zero GC per frame)
+  const _axX = new THREE.Vector3(1, 0, 0);
+  const _axY = new THREE.Vector3(0, 1, 0);
+  const _axZ = new THREE.Vector3(0, 0, 1);
+  const _q1 = new THREE.Quaternion();
+  const _q2 = new THREE.Quaternion();
+
+  function setBoneDelta(b, dx, dy, dz) {
+    if (!b) return;
+    b.node.quaternion.copy(b.baseQ);
+    if (dx) { _q1.setFromAxisAngle(_axX, dx); b.node.quaternion.multiply(_q1); }
+    if (dy) { _q2.setFromAxisAngle(_axY, dy); b.node.quaternion.multiply(_q2); }
+    if (dz) { _q1.setFromAxisAngle(_axZ, dz); b.node.quaternion.multiply(_q1); }
+  }
+
   window.ModelLoader = {
     preload() {
       tryLoadGLB('models/enemy.glb', 'enemy');
       tryLoadGLB('models/boss.glb', 'boss');
+    },
+
+    updateProceduralRig(rig, phase, isBoss) {
+      if (!rig) return;
+      const s = Math.sin(phase);
+      const c = Math.cos(phase);
+
+      // Legs stride forward/backward + natural backward knee bend
+      setBoneDelta(rig.leftUpLeg, s * 0.72, 0, 0);
+      setBoneDelta(rig.rightUpLeg, -s * 0.72, 0, 0);
+      setBoneDelta(rig.leftLeg, -(0.22 + Math.max(0, Math.sin(phase + 0.55)) * 0.88), 0, 0);
+      setBoneDelta(rig.rightLeg, -(0.22 + Math.max(0, Math.sin(phase + Math.PI + 0.55)) * 0.88), 0, 0);
+
+      // Lower arms out of T-pose into natural tactical combat running pose
+      // Left arm swings forward opposite to left leg; right arm holds rifle aimed forward
+      setBoneDelta(rig.leftArm, 0.58, 0, -0.35 + s * 0.42);
+      setBoneDelta(rig.leftForeArm, 0, 0, -0.95);
+      setBoneDelta(rig.rightArm, 0.52, 0, 0.68 - s * 0.14);
+      setBoneDelta(rig.rightForeArm, 0, 0, 0.82);
+
+      // Forward combat lean + torso counter-twist
+      setBoneDelta(rig.spine, 0.14, -s * 0.12, 0);
+
+      // Running hip bounce
+      if (rig.hips) {
+        const bounce = Math.abs(c) * (rig.hips.basePos.y > 10 ? 3.8 : 0.045);
+        rig.hips.node.position.y = rig.hips.basePos.y + bounce;
+      }
     },
 
     buildEnemyVisual(isBoss) {
@@ -30,12 +105,12 @@
       const gltf = cache[key] || (isBoss ? cache.enemy : null);
 
       let mixer = null;
+      let rig = null;
       let flashMat = null;
       let limbs = null;
       let bodyHit, headHit;
 
       if (gltf && gltf.scene) {
-        // Properly clone rigged SkinnedMesh using SkeletonUtils
         const model = (THREE.SkeletonUtils && THREE.SkeletonUtils.clone)
           ? THREE.SkeletonUtils.clone(gltf.scene)
           : gltf.scene.clone(true);
@@ -47,7 +122,6 @@
         model.scale.setScalar(norm);
         model.position.y = -box.min.y * norm;
 
-        // Prevent frustum-culling flicker on animated SkinnedMeshes
         model.traverse((obj) => {
           if (obj.isSkinnedMesh || obj.isMesh) {
             obj.frustumCulled = false;
@@ -55,10 +129,27 @@
         });
         g.add(model);
 
-        if (gltf.animations && gltf.animations.length > 0) {
+        const hasRealAnim = gltf.animations && gltf.animations.length > 0 && gltf.animations[0].duration > 0.05;
+        if (hasRealAnim) {
           mixer = new THREE.AnimationMixer(model);
-          const action = mixer.clipAction(gltf.animations[0]);
-          action.play();
+          mixer.clipAction(gltf.animations[0]).play();
+        } else {
+          // Rigged T-pose model -> drive real Mixamo bones procedurally!
+          rig = findBones(model);
+          if (rig.rightHand && rig.rightHand.node) {
+            // Attach a tactical 3D rifle in the soldier's right hand
+            const gunScale = rig.hips && rig.hips.basePos.y > 10 ? 100 : 1;
+            const rifle = new THREE.Group();
+            const rMat = new THREE.MeshStandardMaterial({ color: 0x1e242e, metalness: 0.75, roughness: 0.3 });
+            const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.06 * gunScale, 0.09 * gunScale, 0.68 * gunScale), rMat);
+            barrel.position.set(0, 0.06 * gunScale, 0.24 * gunScale);
+            const mag = new THREE.Mesh(new THREE.BoxGeometry(0.045 * gunScale, 0.16 * gunScale, 0.07 * gunScale), rMat);
+            mag.position.set(0, -0.05 * gunScale, 0.22 * gunScale);
+            rifle.add(barrel, mag);
+            rig.rightHand.node.add(rifle);
+          }
+          // Apply initial combat pose immediately so frame 0 is never T-pose
+          this.updateProceduralRig(rig, 0, isBoss);
         }
 
         if (isBoss) {
@@ -153,7 +244,7 @@
         limbs = { legL, legR, armL, armR };
       }
 
-      return { group: g, body: bodyHit, head: headHit, mixer, flashMat, limbs, sc };
+      return { group: g, body: bodyHit, head: headHit, mixer, rig, flashMat, limbs, sc };
     }
   };
 })();
