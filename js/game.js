@@ -1064,13 +1064,6 @@
       renderer.render(scene, camera); return;
     }
 
-    // Smooth Sniper Scope FOV Zoom
-    const targetFov = scoped ? WEAPONS[curWpnKey].zoomFov : 72;
-    if (Math.abs(camera.fov - targetFov) > 0.2) {
-      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 14);
-      camera.updateProjectionMatrix();
-    }
-
     // Alok Skill ("Drop the Beat") Timer, Auto-Heal & Rotating Ring
     if (alokActive > 0) {
       alokActive = Math.max(0, alokActive - dt);
@@ -1100,7 +1093,7 @@
     const isSprinting = !scoped && !crouching && mag > 0.78 && !inJeep;
     const baseSpd = alokActive > 0 ? 22.5 : (parachuting ? 18.0 : (isSprinting ? 18.5 : 15.5));
     const spd = scoped ? baseSpd * 0.55 : (crouching ? baseSpd * 0.68 : baseSpd);
-    const targetFov = scoped ? 24 : (inJeep ? 79 : (isSprinting ? 78 : 72));
+    const targetFov = scoped ? WEAPONS[curWpnKey].zoomFov : (inJeep ? 79 : (isSprinting ? 78 : 72));
     if (Math.abs(camera.fov - targetFov) > 0.1) {
       camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10);
       camera.updateProjectionMatrix();
