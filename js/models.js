@@ -1,6 +1,6 @@
 (function () {
   // Automatically loads real animated 3D human characters from models/enemy.glb and models/boss.glb
-  // If no .glb file is present yet, builds an articulated animated 3D tactical humanoid fighter!
+  // Uses THREE.SkeletonUtils.clone so multiple rigged SkinnedMesh enemies animate independently!
   const cache = { enemy: null, boss: null };
 
   function tryLoadGLB(path, key) {
@@ -35,18 +35,40 @@
       let bodyHit, headHit;
 
       if (gltf && gltf.scene) {
-        // Real 3D human .glb model!
-        const model = gltf.scene.clone(true);
+        // Properly clone rigged SkinnedMesh using SkeletonUtils
+        const model = (THREE.SkeletonUtils && THREE.SkeletonUtils.clone)
+          ? THREE.SkeletonUtils.clone(gltf.scene)
+          : gltf.scene.clone(true);
+
+        // Normalize height to ~1.95m * sc and ground feet at y=0
         const box = new THREE.Box3().setFromObject(model);
         const h = Math.max(0.1, box.max.y - box.min.y);
         const norm = (1.95 * sc) / h;
         model.scale.setScalar(norm);
         model.position.y = -box.min.y * norm;
+
+        // Prevent frustum-culling flicker on animated SkinnedMeshes
+        model.traverse((obj) => {
+          if (obj.isSkinnedMesh || obj.isMesh) {
+            obj.frustumCulled = false;
+          }
+        });
         g.add(model);
 
         if (gltf.animations && gltf.animations.length > 0) {
           mixer = new THREE.AnimationMixer(model);
-          mixer.clipAction(gltf.animations[0]).play();
+          const action = mixer.clipAction(gltf.animations[0]);
+          action.play();
+        }
+
+        if (isBoss) {
+          const aura = new THREE.Mesh(
+            new THREE.TorusGeometry(0.95, 0.06, 8, 24),
+            new THREE.MeshBasicMaterial({ color: 0xffbb22 })
+          );
+          aura.rotation.x = Math.PI / 2;
+          aura.position.y = 2.35 * sc;
+          g.add(aura);
         }
 
         // Clean invisible hitboxes for accurate Body & Headshot detection
@@ -59,7 +81,7 @@
         headHit.userData = { part: 'head' };
         g.add(bodyHit, headHit);
       } else {
-        // Articulated Animated 3D Tactical Humanoid (arms + legs swing while running)
+        // Articulated Animated 3D Tactical Humanoid fallback
         flashMat = new THREE.MeshStandardMaterial({
           color: isBoss ? 0x1e1326 : 0x1b2232,
           roughness: 0.58,
@@ -77,7 +99,6 @@
         const shadesMat = new THREE.MeshBasicMaterial({ color: isBoss ? 0xffd43b : 0xff2e3d });
         const gunMat = new THREE.MeshStandardMaterial({ color: 0x2a303c, metalness: 0.75, roughness: 0.3 });
 
-        // Legs (pivoted at hip for running animation)
         const legL = new THREE.Group(); legL.position.set(-0.18 * sc, 0.85 * sc, 0);
         const legLMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12 * sc, 0.1 * sc, 0.85 * sc, 8), pantsMat);
         legLMesh.position.y = -0.42 * sc; legLMesh.userData = { part: 'body' };
@@ -88,18 +109,14 @@
         legRMesh.position.y = -0.42 * sc; legRMesh.userData = { part: 'body' };
         legR.add(legRMesh); g.add(legR);
 
-        // Torso / Tactical Jacket
         bodyHit = new THREE.Mesh(new THREE.BoxGeometry(0.58 * sc, 0.72 * sc, 0.32 * sc), flashMat);
-        bodyHit.position.y = 1.22 * sc;
-        bodyHit.userData = { part: 'body' };
+        bodyHit.position.y = 1.22 * sc; bodyHit.userData = { part: 'body' };
         g.add(bodyHit);
 
-        // Glowing Vest Trim / Belt
         const vest = new THREE.Mesh(new THREE.BoxGeometry(0.61 * sc, 0.18 * sc, 0.35 * sc), accentMat);
         vest.position.y = 1.32 * sc; vest.userData = { part: 'body' };
         g.add(vest);
 
-        // Arms (pivoted at shoulder)
         const armL = new THREE.Group(); armL.position.set(-0.39 * sc, 1.5 * sc, 0);
         const armLMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.095 * sc, 0.085 * sc, 0.68 * sc, 8), flashMat);
         armLMesh.position.y = -0.32 * sc; armLMesh.userData = { part: 'body' };
@@ -112,7 +129,6 @@
         enemyGun.position.set(0, -0.34 * sc, 0.38 * sc);
         armR.add(armRMesh, enemyGun); g.add(armR);
 
-        // Head + Hair + Glowing Tactical Shades
         headHit = new THREE.Mesh(new THREE.SphereGeometry(0.24 * sc, 12, 12), skinMat);
         headHit.position.y = 1.82 * sc; headHit.userData = { part: 'head' };
         g.add(headHit);
