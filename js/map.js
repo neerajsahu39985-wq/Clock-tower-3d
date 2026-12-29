@@ -5,6 +5,7 @@
     function addBox(x, y, z, w, h, d, mat, isSolid = true) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       m.position.set(x, y + h / 2, z);
+      m.castShadow = true; m.receiveShadow = true;
       scene.add(m);
       if (isSolid) {
         colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, height: y + h });
@@ -17,6 +18,7 @@
       new THREE.MeshStandardMaterial({ map: tex.floorTex, roughness: 0.38, metalness: 0.22 })
     );
     floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
     scene.add(floor);
 
     // Outer perimeter walls
@@ -45,7 +47,7 @@
     cfRight.position.set(4.18, 22.8, -44); cfRight.rotation.y = Math.PI / 2; scene.add(cfRight);
 
     // Bermuda White Mansion (West)
-    const whiteHouseMat = new THREE.MeshStandardMaterial({ color: 0x9aa3b2, roughness: 0.8 });
+    const whiteHouseMat = new THREE.MeshStandardMaterial({ map: tex.houseTex, color: 0xdbe2ec, roughness: 0.78 });
     const roofMat = new THREE.MeshStandardMaterial({ color: 0x2b3242, roughness: 0.75 });
     addBox(-28, 0, -14, 13, 8.5, 19, whiteHouseMat);
     const houseRoof = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 12.6, 5.2, 4), roofMat);
@@ -59,13 +61,13 @@
     });
 
     // East Red House
-    const eastMat = new THREE.MeshStandardMaterial({ color: 0x624238, roughness: 0.86 });
+    const eastMat = new THREE.MeshStandardMaterial({ map: tex.houseTex, color: 0x9c6252, roughness: 0.82 });
     addBox(30, 0, -16, 12, 7.2, 15, eastMat);
     const eastWin = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.8), winMat);
     eastWin.position.set(23.9, 4.0, -16); eastWin.rotation.y = -Math.PI / 2; scene.add(eastWin);
 
     // South-West Tactical Warehouse
-    const warehouseMat = new THREE.MeshStandardMaterial({ color: 0x3c4a5e, roughness: 0.75, metalness: 0.2 });
+    const warehouseMat = new THREE.MeshStandardMaterial({ map: tex.cargoTex, color: 0x64748b, roughness: 0.62, metalness: 0.35 });
     addBox(-34, 0, 22, 13, 6.2, 12, warehouseMat);
     const whGlow = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 2.8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
     whGlow.position.set(-27.45, 1.6, 22); whGlow.rotation.y = Math.PI / 2; scene.add(whGlow);
@@ -93,8 +95,8 @@
     addBox( 18, 0, 44, 14, 5.2, 8.5, new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 0.82 }));
 
     // Military Cargo Containers
-    const blueCargo = new THREE.MeshStandardMaterial({ color: 0x1d4e89, roughness: 0.65, metalness: 0.35 });
-    const redCargo = new THREE.MeshStandardMaterial({ color: 0x8c232c, roughness: 0.65, metalness: 0.35 });
+    const blueCargo = new THREE.MeshStandardMaterial({ map: tex.cargoTex, color: 0x2563eb, roughness: 0.55, metalness: 0.4 });
+    const redCargo = new THREE.MeshStandardMaterial({ map: tex.cargoTex, color: 0xb91c1c, roughness: 0.55, metalness: 0.4 });
     addBox(-12, 0, 2, 2.8, 2.9, 6.8, blueCargo);
     addBox(14, 0, 5, 6.8, 2.9, 2.8, redCargo);
     addBox(0, 0, -24, 6.6, 2.8, 2.6, blueCargo);
@@ -102,7 +104,7 @@
 
     // Tactical Crates & Concrete Bunkers
     const crateMat = new THREE.MeshStandardMaterial({ map: tex.crateTex, roughness: 0.8 });
-    const concreteBarrier = new THREE.MeshStandardMaterial({ color: 0x4b5568, roughness: 0.8 });
+    const concreteBarrier = new THREE.MeshStandardMaterial({ map: tex.concreteTex, roughness: 0.75 });
     addBox(-7, 0, -10, 2.6, 2.2, 2.6, crateMat);
     addBox( 9, 0, -11, 2.6, 2.2, 2.6, crateMat);
     addBox( 0, 0,  10, 5.6, 1.4, 1.2, concreteBarrier);

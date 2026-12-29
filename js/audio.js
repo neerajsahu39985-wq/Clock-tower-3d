@@ -109,6 +109,7 @@
     reload() {
       playTone(420, 260, 0.08, 'triangle', 0.12);
       setTimeout(() => playTone(620, 880, 0.1, 'triangle', 0.14), 220);
-    }
+    },
+    step() { playNoise(0.045, 0.045, 380 + Math.random() * 140); }
   };
 })();

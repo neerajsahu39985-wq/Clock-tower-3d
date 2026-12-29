@@ -1,84 +1,127 @@
 (function () {
-  function makeCanvasTex(w, h, drawFn, repX = 1, repY = 1) {
+  function makeCanvas(w, h) {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
-    drawFn(c.getContext('2d'), w, h);
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(repX, repY);
-    return tex;
+    return [c, c.getContext('2d')];
+  }
+
+  function makeTexture(canvas, rx = 1, ry = 1) {
+    const t = new THREE.CanvasTexture(canvas);
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx, ry);
+    return t;
   }
 
   window.createGameTextures = function () {
-    const floorTex = makeCanvasTex(256, 256, (ctx, w, h) => {
-      ctx.fillStyle = '#252b38'; ctx.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += 64) {
-        for (let x = 0; x < w; x += 64) {
-          const s = 34 + Math.floor(Math.random() * 14);
-          ctx.fillStyle = `rgb(${s},${s+5},${s+15})`;
-          ctx.fillRect(x + 2, y + 2, 60, 60);
-        }
-      }
-      for (let i = 0; i < 600; i++) {
-        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.08)';
-        ctx.fillRect(Math.random() * w, Math.random() * h, 3, 3);
-      }
-    }, 16, 16);
+    // Rich Bermuda Terrain (Grass + Dirt + Asphalt Crossroads)
+    const [fc, fg] = makeCanvas(512, 512);
+    fg.fillStyle = '#2d4628';
+    fg.fillRect(0, 0, 512, 512);
+    // Natural grass mottling & dirt specks
+    for (let i = 0; i < 4200; i++) {
+      const gx = Math.random() * 512, gy = Math.random() * 512;
+      fg.fillStyle = Math.random() > 0.5 ? 'rgba(68,105,48,0.38)' : 'rgba(28,44,24,0.42)';
+      fg.fillRect(gx, gy, 3 + Math.random() * 5, 3 + Math.random() * 5);
+    }
+    // Asphalt road cross with shoulders & dashed lane markings
+    fg.fillStyle = '#474f5c';
+    fg.fillRect(216, 0, 80, 512);
+    fg.fillRect(0, 216, 512, 80);
+    fg.fillStyle = '#2f3540';
+    fg.fillRect(222, 0, 68, 512);
+    fg.fillRect(0, 222, 512, 68);
+    // Subtle road grain
+    for (let i = 0; i < 900; i++) {
+      fg.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.12)';
+      fg.fillRect(222 + Math.random() * 68, Math.random() * 512, 2, 2);
+      fg.fillRect(Math.random() * 512, 222 + Math.random() * 68, 2, 2);
+    }
+    // Dashed center lines
+    fg.fillStyle = '#d8dee9';
+    for (let y = 10; y < 512; y += 36) {
+      if (y > 205 && y < 305) continue;
+      fg.fillRect(254, y, 4, 20);
+      fg.fillRect(y, 254, 20, 4);
+    }
+    const floorTex = makeTexture(fc, 2, 2);
 
-    const brickTex = makeCanvasTex(256, 256, (ctx, w, h) => {
-      ctx.fillStyle = '#4e392d'; ctx.fillRect(0, 0, w, h);
-      for (let r = 0; r < 16; r++) {
-        const off = (r % 2) * 16;
-        for (let c = -1; c < 9; c++) {
-          const v = 68 + Math.floor(Math.random() * 24);
-          ctx.fillStyle = `rgb(${v+12},${v-4},${v-18})`;
-          ctx.fillRect(c * 32 + off + 1, r * 16 + 1, 30, 14);
-        }
+    // Detailed weathered brick texture for Clock Tower
+    const [bc, bg] = makeCanvas(256, 256);
+    bg.fillStyle = '#4a3029';
+    bg.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 16; row++) {
+      const off = (row % 2) * 16;
+      for (let col = -1; col < 9; col++) {
+        const shade = Math.floor(Math.random() * 26);
+        bg.fillStyle = `rgb(${96 + shade}, ${54 + Math.floor(shade * 0.6)}, ${44 + Math.floor(shade * 0.5)})`;
+        bg.fillRect(col * 32 + off + 1, row * 16 + 1, 30, 14);
       }
-    }, 2, 6);
+    }
+    const brickTex = makeTexture(bc, 2, 6);
 
-    const clockFaceTex = makeCanvasTex(256, 256, (ctx, w, h) => {
-      ctx.fillStyle = '#14171f'; ctx.fillRect(0, 0, w, h);
-      const g = ctx.createRadialGradient(128, 128, 10, 128, 128, 118);
-      g.addColorStop(0, '#fff4cf'); g.addColorStop(0.75, '#e8a845'); g.addColorStop(1, '#5a310a');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(128, 128, 110, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#1a120a'; ctx.lineWidth = 10; ctx.stroke();
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
-        ctx.save(); ctx.translate(128, 128); ctx.rotate(a);
-        ctx.fillStyle = '#1a120a'; ctx.fillRect(-4, -98, 8, i % 3 === 0 ? 22 : 13);
-        ctx.restore();
+    // Clock face
+    const [cc, cg] = makeCanvas(256, 256);
+    cg.fillStyle = '#1b1d24';
+    cg.beginPath(); cg.arc(128, 128, 126, 0, Math.PI * 2); cg.fill();
+    cg.fillStyle = '#ffe8b5';
+    cg.beginPath(); cg.arc(128, 128, 112, 0, Math.PI * 2); cg.fill();
+    cg.strokeStyle = '#221c18'; cg.lineWidth = 8;
+    cg.beginPath(); cg.arc(128, 128, 112, 0, Math.PI * 2); cg.stroke();
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      cg.save(); cg.translate(128, 128); cg.rotate(a);
+      cg.fillStyle = '#1f1814'; cg.fillRect(-5, -100, 10, 22);
+      cg.restore();
+    }
+    cg.strokeStyle = '#111'; cg.lineWidth = 10;
+    cg.beginPath(); cg.moveTo(128, 128); cg.lineTo(128, 62); cg.stroke();
+    cg.lineWidth = 7;
+    cg.beginPath(); cg.moveTo(128, 128); cg.lineTo(182, 148); cg.stroke();
+    const clockFaceTex = new THREE.CanvasTexture(cc);
+
+    // Cyan hex Gloo Wall texture
+    const [gc, gg] = makeCanvas(256, 256);
+    const grad = gg.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#74f7ff');
+    grad.addColorStop(0.5, '#1ec8f2');
+    grad.addColorStop(1, '#086796');
+    gg.fillStyle = grad; gg.fillRect(0, 0, 256, 256);
+    gg.strokeStyle = 'rgba(255,255,255,0.45)'; gg.lineWidth = 3;
+    for (let y = 0; y < 256; y += 32) {
+      for (let x = 0; x < 256; x += 32) {
+        gg.strokeRect(x + 2, y + 2, 28, 28);
       }
-      ctx.strokeStyle = '#120d08'; ctx.lineCap = 'round';
-      ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(128, 128); ctx.lineTo(175, 92); ctx.stroke();
-      ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(128, 128); ctx.lineTo(128, 46); ctx.stroke();
-    }, 1, 1);
+    }
+    const glooTex = makeTexture(gc, 2, 1);
 
-    const glooTex = makeCanvasTex(256, 256, (ctx, w, h) => {
-      const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#62f5ff'); g.addColorStop(0.5, '#0ea6dc'); g.addColorStop(1, '#074f82');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = 'rgba(205,255,255,0.65)'; ctx.lineWidth = 3;
-      for (let y = 0; y < h; y += 36) {
-        for (let x = 0; x < w; x += 42) {
-          const ox = (Math.floor(y / 36) % 2) * 21;
-          ctx.beginPath();
-          ctx.moveTo(x + ox, y); ctx.lineTo(x + ox + 21, y + 18);
-          ctx.lineTo(x + ox, y + 36); ctx.lineTo(x + ox - 21, y + 18);
-          ctx.closePath(); ctx.stroke();
-        }
+    // Military wooden crate texture
+    const [xc, xg] = makeCanvas(128, 128);
+    xg.fillStyle = '#6c5236'; xg.fillRect(0, 0, 128, 128);
+    xg.strokeStyle = '#3b2b1b'; xg.lineWidth = 10;
+    xg.strokeRect(5, 5, 118, 118);
+    xg.beginPath(); xg.moveTo(10, 10); xg.lineTo(118, 118); xg.moveTo(118, 10); xg.lineTo(10, 118); xg.stroke();
+    const crateTex = new THREE.CanvasTexture(xc);
+
+    // Sky Dome gradient texture helper (night / sunset / day)
+    function makeSkyTex(top, mid, bot) {
+      const [sc, sg] = makeCanvas(256, 256);
+      const gr = sg.createLinearGradient(0, 0, 0, 256);
+      gr.addColorStop(0, top); gr.addColorStop(0.55, mid); gr.addColorStop(1, bot);
+      sg.fillStyle = gr; sg.fillRect(0, 0, 256, 256);
+      // Soft painted cloud streaks
+      for (let i = 0; i < 18; i++) {
+        sg.fillStyle = 'rgba(255,255,255,0.08)';
+        sg.beginPath();
+        sg.ellipse(Math.random() * 256, 55 + Math.random() * 75, 22 + Math.random() * 30, 6 + Math.random() * 8, 0, 0, Math.PI * 2);
+        sg.fill();
       }
-    }, 1, 1);
+      return new THREE.CanvasTexture(sc);
+    }
+    const skyNight = makeSkyTex('#050914', '#0f1c3d', '#1e293b');
+    const skySunset = makeSkyTex('#2d1340', '#c2410c', '#fde047');
+    const skyDay = makeSkyTex('#1d4ed8', '#60a5fa', '#e0f2fe');
 
-    const crateTex = makeCanvasTex(128, 128, (ctx, w, h) => {
-      ctx.fillStyle = '#5d4228'; ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#362415'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, w - 10, h - 10);
-      ctx.beginPath(); ctx.moveTo(8, 8); ctx.lineTo(w - 8, h - 8);
-      ctx.moveTo(w - 8, 8); ctx.lineTo(8, h - 8); ctx.stroke();
-      ctx.fillStyle = '#ff9c24'; ctx.fillRect(22, 56, 84, 16);
-    }, 1, 1);
-
-    return { floorTex, brickTex, clockFaceTex, glooTex, crateTex };
+    return { floorTex, brickTex, clockFaceTex, glooTex, crateTex, skyNight, skySunset, skyDay };
   };
 })();

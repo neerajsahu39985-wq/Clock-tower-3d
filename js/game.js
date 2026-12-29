@@ -14,12 +14,26 @@
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.16;
   container.appendChild(renderer.domElement);
 
   // Lighting
   const hemiLight = new THREE.HemisphereLight(0x4c6ca8, 0x1a1d28, 0.88); scene.add(hemiLight);
   const moonDir = new THREE.DirectionalLight(0x9ec0ff, 0.78);
-  moonDir.position.set(-24, 38, 20); scene.add(moonDir);
+  moonDir.position.set(-34, 52, 28);
+  moonDir.castShadow = true;
+  moonDir.shadow.mapSize.width = 1024;
+  moonDir.shadow.mapSize.height = 1024;
+  moonDir.shadow.camera.near = 10;
+  moonDir.shadow.camera.far = 160;
+  const sd = 64;
+  moonDir.shadow.camera.left = -sd; moonDir.shadow.camera.right = sd;
+  moonDir.shadow.camera.top = sd; moonDir.shadow.camera.bottom = -sd;
+  moonDir.shadow.bias = -0.001;
+  scene.add(moonDir);
   const fireLight = new THREE.PointLight(0xff6b22, 3.5, 80);
   fireLight.position.set(0, 21, -43); scene.add(fireLight);
 
@@ -63,9 +77,18 @@
   gunBarrel.position.set(0, 0.025, -0.34);
   const gunMag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.09), gunMatAccent);
   gunMag.position.set(0, -0.12, -0.05); gunMag.rotation.x = 0.25;
+  const gunHandguard = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.095, 0.28), new THREE.MeshStandardMaterial({ color: 0x2a3140, metalness: 0.65, roughness: 0.35 }));
+  gunHandguard.position.set(0, 0.01, -0.26);
+  const gunRail = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.025, 0.38), gunMatDark);
+  gunRail.position.set(0, 0.075, -0.08);
+  const gunGrip = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.15, 0.075), gunMatDark);
+  gunGrip.position.set(0, -0.11, 0.16); gunGrip.rotation.x = -0.28;
+  const gunSuppressor = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.16, 10), new THREE.MeshStandardMaterial({ color: 0x11151c, metalness: 0.85, roughness: 0.2 }));
+  gunSuppressor.rotation.x = Math.PI / 2; gunSuppressor.position.set(0, 0.025, -0.56);
   const gunScope = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.24, 10), gunMatDark);
-  gunScope.rotation.x = Math.PI / 2; gunScope.position.set(0, 0.1, -0.08);
+  gunScope.rotation.x = Math.PI / 2; gunScope.position.set(0, 0.115, -0.08);
   gunScope.visible = false;
+  gunGroup.add(gunHandguard, gunRail, gunGrip, gunSuppressor);
   const muzzleFlash = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffde59, transparent: true, opacity: 0 }));
   muzzleFlash.position.set(0, 0.025, -0.56);
   const muzzleLight = new THREE.PointLight(0xffca40, 0, 10);
@@ -117,7 +140,7 @@
   let playerVy = 0, onGround = true;
   let hp = 200, maxHp = 200, glooLeft = 5, medLeft = 4, nadeLeft = 3, medTimer = 0;
   let screenShake = 0, streakCount = 0, streakTimer = 0;
-  let lootBoxes = [], grenades = [], shockwaves = [];
+  let lootBoxes = [], grenades = [], shockwaves = [], shells = [], stepTimer = 0;
   let alokActive = 0, alokCooldown = 0;
   let scoped = false, tppMode = false, heroWalkPhase = 0;
   let m1887Unlocked = false;
@@ -299,6 +322,40 @@
   const scopeOverlay = $('scope-overlay');
   const radarCtx = $('radar').getContext('2d');
 
+  function pushKillFeed(killer, victim, wpnName, isHs) {
+    const kf = $('kill-feed');
+    if (!kf) return;
+    const row = document.createElement('div');
+    row.className = 'kf-item';
+    row.innerHTML = `<b>${killer}</b> [${wpnName}] ${isHs ? '🎯' : '☠'} ${victim}`;
+    kf.appendChild(row);
+    while (kf.children.length > 4) kf.removeChild(kf.firstChild);
+    setTimeout(() => row.remove(), 3400);
+  }
+  function showDamageDirection(sourcePos) {
+    const el = $('dmg-dir');
+    if (!el || !sourcePos) return;
+    const dx = sourcePos.x - playerPos.x, dz = sourcePos.z - playerPos.z;
+    const angToSrc = Math.atan2(-dx, -dz);
+    const rel = yaw - angToSrc;
+    el.style.transform = `rotate(${rel}rad)`;
+    el.style.opacity = '1';
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.style.opacity = '0'; }, 420);
+  }
+  function ejectShell() {
+    if (scoped || tppMode || inJeep) return;
+    const sh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.012, 0.012, 0.045, 6),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.9, roughness: 0.2 })
+    );
+    const wp = new THREE.Vector3();
+    gunBody.getWorldPosition(wp);
+    sh.position.copy(wp);
+    scene.add(sh);
+    const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    shells.push({ mesh: sh, vel: new THREE.Vector3(rx * (2.2 + Math.random()), 1.8 + Math.random(), rz * (2.2 + Math.random())), life: 0.55 });
+  }
   function showToast(msg) {
     const el = $('banner-toast');
     el.textContent = msg; el.style.opacity = '1';
@@ -675,7 +732,7 @@
     fireCooldown = w.rate; recoilKick = w.recoil;
     muzzleFlash.material.opacity = 0.95; muzzleLight.intensity = curWpnKey === 'awm' ? 8.5 : 5.5;
     if (curWpnKey === 'awm' || curWpnKey === 'm1887') screenShake = Math.max(screenShake, 0.14);
-    SFX.shoot(curWpnKey);
+    SFX.shoot(curWpnKey); ejectShell();
     if (ammoMap[curWpnKey] <= 0) setTimeout(startReload, 120);
 
     const targets = [];
@@ -728,7 +785,7 @@
         popDamage(dmg, isHs);
         drawEnemyHp(e);
         if (e.hp <= 0) {
-          kills++; addCoins(isHs ? 40 : 25); addRP(isHs ? 15 : 10); SFX.kill(); registerKillStreak(isHs);
+          kills++; addCoins(isHs ? 40 : 25); addRP(isHs ? 15 : 10); SFX.kill(); registerKillStreak(isHs); pushKillFeed('YOU', e.isBoss ? 'BOSS' : (e.isZombie ? 'ZOMBIE' : 'SOLDIER'), w.name, isHs);
           spawnLootBox(e.group.position.x, e.group.position.z);
           spawnShards(e.group.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xff2233);
           scene.remove(e.group);
@@ -816,6 +873,7 @@
     grenades.forEach((gr) => scene.remove(gr.mesh));
     shockwaves.forEach((sw) => scene.remove(sw.mesh));
     bossFireballs.forEach((fb) => scene.remove(fb.mesh)); bossFireballs = [];
+    shells.forEach((sh) => scene.remove(sh.mesh)); shells = [];
     lootBoxes = []; grenades = []; shockwaves = [];
     enemies = []; glooWalls = []; tracers = []; enemyBullets = []; shards = [];
   }
@@ -1275,7 +1333,7 @@
         const dir = playerPos.clone().sub(origin).normalize();
         const b = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), new THREE.MeshBasicMaterial({ color: e.isBoss ? 0xffbb22 : 0xff2b3b }));
         b.position.copy(origin); scene.add(b);
-        enemyBullets.push({ mesh: b, vel: dir.multiplyScalar(23), dmg: e.isBoss ? 14 : 9, life: 2.5 });
+        enemyBullets.push({ mesh: b, vel: dir.multiplyScalar(23), dmg: e.isBoss ? 14 : 9, life: 2.5, origin: origin.clone() });
       }
     }
 
@@ -1312,7 +1370,7 @@
           nearest.hp -= 22; totalDamage += 22; nearest.hitFlash = 0.1;
           drawEnemyHp(nearest);
           if (nearest.hp <= 0) {
-            kills++; addCoins(20); SFX.kill();
+            kills++; addCoins(20); SFX.kill(); pushKillFeed('KELLY [BOT]', nearest.isBoss ? 'BOSS' : 'ENEMY', 'SMG', false);
             spawnLootBox(nearest.group.position.x, nearest.group.position.z);
             spawnShards(to, 0x22d3ee);
             scene.remove(nearest.group);
@@ -1377,7 +1435,7 @@
         }
       }
       if (!hit && b.mesh.position.distanceTo(playerPos) < 0.85) {
-        hp -= b.dmg; SFX.hurt(); pulseScreen('dmg-vignette', 160); updateHud(); hit = true;
+        hp -= b.dmg; SFX.hurt(); pulseScreen('dmg-vignette', 160); showDamageDirection(b.origin); updateHud(); hit = true;
         if (hp <= 0) endMatch(false);
       }
       if (hit || b.life <= 0) { scene.remove(b.mesh); enemyBullets.splice(i, 1); }
@@ -1442,6 +1500,21 @@
       camera.position.x += (Math.random() - 0.5) * screenShake;
       camera.position.y += (Math.random() - 0.5) * screenShake * 0.8;
       screenShake = Math.max(0, screenShake - dt * 1.4);
+    }
+
+    // Footsteps while moving on ground
+    if (onGround && !inJeep && !parachuting && mag > 0.2) {
+      stepTimer -= dt;
+      if (stepTimer <= 0) { stepTimer = alokActive > 0 ? 0.26 : (crouching ? 0.5 : 0.34); SFX.step(); }
+    }
+    // Ejected brass shell casings
+    for (let i = shells.length - 1; i >= 0; i--) {
+      const sh = shells[i];
+      sh.vel.y -= 9.8 * dt;
+      sh.mesh.position.addScaledVector(sh.vel, dt);
+      sh.mesh.rotation.x += 14 * dt; sh.mesh.rotation.z += 11 * dt;
+      sh.life -= dt;
+      if (sh.life <= 0) { scene.remove(sh.mesh); shells.splice(i, 1); }
     }
 
     for (let i = shards.length - 1; i >= 0; i--) {
