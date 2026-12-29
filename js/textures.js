@@ -14,30 +14,26 @@
   }
 
   window.createGameTextures = function () {
-    // Rich Bermuda Terrain (Grass + Dirt + Asphalt Crossroads)
+    // 1. Rich Bermuda Terrain (Grass + Dirt + Asphalt Crossroads)
     const [fc, fg] = makeCanvas(512, 512);
     fg.fillStyle = '#2d4628';
     fg.fillRect(0, 0, 512, 512);
-    // Natural grass mottling & dirt specks
-    for (let i = 0; i < 4200; i++) {
+    for (let i = 0; i < 4600; i++) {
       const gx = Math.random() * 512, gy = Math.random() * 512;
       fg.fillStyle = Math.random() > 0.5 ? 'rgba(68,105,48,0.38)' : 'rgba(28,44,24,0.42)';
       fg.fillRect(gx, gy, 3 + Math.random() * 5, 3 + Math.random() * 5);
     }
-    // Asphalt road cross with shoulders & dashed lane markings
     fg.fillStyle = '#474f5c';
     fg.fillRect(216, 0, 80, 512);
     fg.fillRect(0, 216, 512, 80);
-    fg.fillStyle = '#2f3540';
+    fg.fillStyle = '#2c323d';
     fg.fillRect(222, 0, 68, 512);
     fg.fillRect(0, 222, 512, 68);
-    // Subtle road grain
-    for (let i = 0; i < 900; i++) {
-      fg.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.12)';
+    for (let i = 0; i < 1100; i++) {
+      fg.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.14)';
       fg.fillRect(222 + Math.random() * 68, Math.random() * 512, 2, 2);
       fg.fillRect(Math.random() * 512, 222 + Math.random() * 68, 2, 2);
     }
-    // Dashed center lines
     fg.fillStyle = '#d8dee9';
     for (let y = 10; y < 512; y += 36) {
       if (y > 205 && y < 305) continue;
@@ -46,21 +42,62 @@
     }
     const floorTex = makeTexture(fc, 2, 2);
 
-    // Detailed weathered brick texture for Clock Tower
+    // 2. Weathered Brick (Clock Tower)
     const [bc, bg] = makeCanvas(256, 256);
     bg.fillStyle = '#4a3029';
     bg.fillRect(0, 0, 256, 256);
     for (let row = 0; row < 16; row++) {
       const off = (row % 2) * 16;
       for (let col = -1; col < 9; col++) {
-        const shade = Math.floor(Math.random() * 26);
+        const shade = Math.floor(Math.random() * 28);
         bg.fillStyle = `rgb(${96 + shade}, ${54 + Math.floor(shade * 0.6)}, ${44 + Math.floor(shade * 0.5)})`;
         bg.fillRect(col * 32 + off + 1, row * 16 + 1, 30, 14);
       }
     }
     const brickTex = makeTexture(bc, 2, 6);
 
-    // Clock face
+    // 3. Weathered Plaster & Concrete Wall Texture (Houses)
+    const [hc, hg] = makeCanvas(256, 256);
+    hg.fillStyle = '#8b95a5';
+    hg.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2400; i++) {
+      hg.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)';
+      hg.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+    }
+    hg.fillStyle = 'rgba(20,25,35,0.22)';
+    hg.fillRect(0, 224, 256, 32); // ground grime
+    hg.strokeStyle = 'rgba(255,255,255,0.12)'; hg.lineWidth = 2;
+    for (let y = 64; y < 256; y += 64) { hg.beginPath(); hg.moveTo(0, y); hg.lineTo(256, y); hg.stroke(); }
+    const houseTex = makeTexture(hc, 2, 2);
+
+    // 4. Corrugated Shipping Container Metal Texture
+    const [mc, mg] = makeCanvas(256, 256);
+    mg.fillStyle = '#ffffff';
+    mg.fillRect(0, 0, 256, 256);
+    for (let x = 0; x < 256; x += 16) {
+      mg.fillStyle = 'rgba(0,0,0,0.24)'; mg.fillRect(x, 0, 6, 256);
+      mg.fillStyle = 'rgba(255,255,255,0.15)'; mg.fillRect(x + 6, 0, 3, 256);
+    }
+    mg.strokeStyle = 'rgba(0,0,0,0.35)'; mg.lineWidth = 8;
+    mg.strokeRect(4, 4, 248, 248);
+    const cargoTex = makeTexture(mc, 2, 1);
+
+    // 5. Concrete Barrier Texture with Caution Stripes
+    const [kc, kg] = makeCanvas(256, 128);
+    kg.fillStyle = '#5a6475';
+    kg.fillRect(0, 0, 256, 128);
+    for (let i = 0; i < 900; i++) {
+      kg.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.1)';
+      kg.fillRect(Math.random() * 256, Math.random() * 128, 3, 3);
+    }
+    kg.fillStyle = '#eab308'; kg.fillRect(0, 10, 256, 18);
+    kg.fillStyle = '#18181b';
+    for (let x = -20; x < 280; x += 32) {
+      kg.beginPath(); kg.moveTo(x, 10); kg.lineTo(x + 14, 10); kg.lineTo(x + 4, 28); kg.lineTo(x - 10, 28); kg.fill();
+    }
+    const concreteTex = makeTexture(kc, 2, 1);
+
+    // 6. Clock face
     const [cc, cg] = makeCanvas(256, 256);
     cg.fillStyle = '#1b1d24';
     cg.beginPath(); cg.arc(128, 128, 126, 0, Math.PI * 2); cg.fill();
@@ -80,7 +117,7 @@
     cg.beginPath(); cg.moveTo(128, 128); cg.lineTo(182, 148); cg.stroke();
     const clockFaceTex = new THREE.CanvasTexture(cc);
 
-    // Cyan hex Gloo Wall texture
+    // 7. Cyan hex Gloo Wall texture
     const [gc, gg] = makeCanvas(256, 256);
     const grad = gg.createLinearGradient(0, 0, 0, 256);
     grad.addColorStop(0, '#74f7ff');
@@ -95,7 +132,7 @@
     }
     const glooTex = makeTexture(gc, 2, 1);
 
-    // Military wooden crate texture
+    // 8. Military wooden crate texture
     const [xc, xg] = makeCanvas(128, 128);
     xg.fillStyle = '#6c5236'; xg.fillRect(0, 0, 128, 128);
     xg.strokeStyle = '#3b2b1b'; xg.lineWidth = 10;
@@ -103,17 +140,16 @@
     xg.beginPath(); xg.moveTo(10, 10); xg.lineTo(118, 118); xg.moveTo(118, 10); xg.lineTo(10, 118); xg.stroke();
     const crateTex = new THREE.CanvasTexture(xc);
 
-    // Sky Dome gradient texture helper (night / sunset / day)
+    // 9. Sky Dome gradients
     function makeSkyTex(top, mid, bot) {
       const [sc, sg] = makeCanvas(256, 256);
       const gr = sg.createLinearGradient(0, 0, 0, 256);
       gr.addColorStop(0, top); gr.addColorStop(0.55, mid); gr.addColorStop(1, bot);
       sg.fillStyle = gr; sg.fillRect(0, 0, 256, 256);
-      // Soft painted cloud streaks
-      for (let i = 0; i < 18; i++) {
-        sg.fillStyle = 'rgba(255,255,255,0.08)';
+      for (let i = 0; i < 20; i++) {
+        sg.fillStyle = 'rgba(255,255,255,0.09)';
         sg.beginPath();
-        sg.ellipse(Math.random() * 256, 55 + Math.random() * 75, 22 + Math.random() * 30, 6 + Math.random() * 8, 0, 0, Math.PI * 2);
+        sg.ellipse(Math.random() * 256, 52 + Math.random() * 78, 24 + Math.random() * 32, 6 + Math.random() * 8, 0, 0, Math.PI * 2);
         sg.fill();
       }
       return new THREE.CanvasTexture(sc);
@@ -122,6 +158,6 @@
     const skySunset = makeSkyTex('#2d1340', '#c2410c', '#fde047');
     const skyDay = makeSkyTex('#1d4ed8', '#60a5fa', '#e0f2fe');
 
-    return { floorTex, brickTex, clockFaceTex, glooTex, crateTex, skyNight, skySunset, skyDay };
+    return { floorTex, brickTex, houseTex, cargoTex, concreteTex, clockFaceTex, glooTex, crateTex, skyNight, skySunset, skyDay };
   };
 })();

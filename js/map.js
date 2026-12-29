@@ -1,12 +1,14 @@
 (function () {
   window.buildClockTowerMap = function (scene, tex, ARENA_HALF) {
     const colliders = [];
+    const proceduralGroup = new THREE.Group();
+    scene.add(proceduralGroup);
 
     function addBox(x, y, z, w, h, d, mat, isSolid = true) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       m.position.set(x, y + h / 2, z);
       m.castShadow = true; m.receiveShadow = true;
-      scene.add(m);
+      proceduralGroup.add(m);
       if (isSolid) {
         colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, height: y + h });
       }
@@ -36,15 +38,15 @@
       new THREE.MeshStandardMaterial({ color: 0x202633, roughness: 0.7 })
     );
     spire.position.set(0, 34.0, -44); spire.rotation.y = Math.PI / 4;
-    scene.add(spire);
+    proceduralGroup.add(spire);
 
     const clockMat = new THREE.MeshBasicMaterial({ map: tex.clockFaceTex });
     const cfFront = new THREE.Mesh(new THREE.CircleGeometry(2.6, 24), clockMat);
-    cfFront.position.set(0, 22.8, -39.8); scene.add(cfFront);
+    cfFront.position.set(0, 22.8, -39.8); proceduralGroup.add(cfFront);
     const cfLeft = new THREE.Mesh(new THREE.CircleGeometry(2.3, 24), clockMat);
-    cfLeft.position.set(-4.18, 22.8, -44); cfLeft.rotation.y = -Math.PI / 2; scene.add(cfLeft);
+    cfLeft.position.set(-4.18, 22.8, -44); cfLeft.rotation.y = -Math.PI / 2; proceduralGroup.add(cfLeft);
     const cfRight = new THREE.Mesh(new THREE.CircleGeometry(2.3, 24), clockMat);
-    cfRight.position.set(4.18, 22.8, -44); cfRight.rotation.y = Math.PI / 2; scene.add(cfRight);
+    cfRight.position.set(4.18, 22.8, -44); cfRight.rotation.y = Math.PI / 2; proceduralGroup.add(cfRight);
 
     // Bermuda White Mansion (West)
     const whiteHouseMat = new THREE.MeshStandardMaterial({ map: tex.houseTex, color: 0xdbe2ec, roughness: 0.78 });
@@ -52,31 +54,31 @@
     addBox(-28, 0, -14, 13, 8.5, 19, whiteHouseMat);
     const houseRoof = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 12.6, 5.2, 4), roofMat);
     houseRoof.position.set(-28, 11.1, -14); houseRoof.rotation.y = Math.PI / 4;
-    houseRoof.scale.set(0.95, 1, 1.38); scene.add(houseRoof);
+    houseRoof.scale.set(0.95, 1, 1.38); proceduralGroup.add(houseRoof);
 
     const winMat = new THREE.MeshBasicMaterial({ color: 0xffaa44 });
     [[-21.45, 5.4, -18], [-21.45, 5.4, -10], [-21.45, 2.3, -18]].forEach(([wx, wy, wz]) => {
       const win = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.9), winMat);
-      win.position.set(wx, wy, wz); win.rotation.y = Math.PI / 2; scene.add(win);
+      win.position.set(wx, wy, wz); win.rotation.y = Math.PI / 2; proceduralGroup.add(win);
     });
 
     // East Red House
     const eastMat = new THREE.MeshStandardMaterial({ map: tex.houseTex, color: 0x9c6252, roughness: 0.82 });
     addBox(30, 0, -16, 12, 7.2, 15, eastMat);
     const eastWin = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.8), winMat);
-    eastWin.position.set(23.9, 4.0, -16); eastWin.rotation.y = -Math.PI / 2; scene.add(eastWin);
+    eastWin.position.set(23.9, 4.0, -16); eastWin.rotation.y = -Math.PI / 2; proceduralGroup.add(eastWin);
 
     // South-West Tactical Warehouse
     const warehouseMat = new THREE.MeshStandardMaterial({ map: tex.cargoTex, color: 0x64748b, roughness: 0.62, metalness: 0.35 });
     addBox(-34, 0, 22, 13, 6.2, 12, warehouseMat);
     const whGlow = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 2.8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-    whGlow.position.set(-27.45, 1.6, 22); whGlow.rotation.y = Math.PI / 2; scene.add(whGlow);
+    whGlow.position.set(-27.45, 1.6, 22); whGlow.rotation.y = Math.PI / 2; proceduralGroup.add(whGlow);
 
     // South-East Sniper Watchtower
     const watchMat = new THREE.MeshStandardMaterial({ color: 0x4b4238, roughness: 0.85 });
     addBox(34, 0, 22, 7.0, 10.5, 7.0, watchMat);
     const watchTop = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.9, 8.2), roofMat);
-    watchTop.position.set(34, 10.9, 22); scene.add(watchTop);
+    watchTop.position.set(34, 10.9, 22); proceduralGroup.add(watchTop);
 
     // NEW: North-West Fuel Station Canopy
     const canopyMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.45, metalness: 0.35 });
@@ -118,18 +120,18 @@
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x1a4d2e, roughness: 0.85 });
     [[-50, -6], [-50, 12], [50, -6], [50, 12], [-50, 44], [50, 44], [-22, -48], [22, -48]].forEach(([tx, tz]) => {
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 4.6, 8), trunkMat);
-      trunk.position.set(tx, 2.3, tz); scene.add(trunk);
+      trunk.position.set(tx, 2.3, tz); proceduralGroup.add(trunk);
       const cone = new THREE.Mesh(new THREE.ConeGeometry(2.6, 6.2, 8), leafMat);
-      cone.position.set(tx, 6.4, tz); scene.add(cone);
+      cone.position.set(tx, 6.4, tz); proceduralGroup.add(cone);
       colliders.push({ minX: tx - 0.8, maxX: tx + 0.8, minZ: tz - 0.8, maxZ: tz + 0.8, height: 8 });
     });
 
     function addLamp(x, z) {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 6.4, 8), new THREE.MeshStandardMaterial({ color: 0x202633 }));
-      pole.position.set(x, 3.2, z); scene.add(pole);
+      pole.position.set(x, 3.2, z); proceduralGroup.add(pole);
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 10), new THREE.MeshBasicMaterial({ color: 0xffd07a }));
-      bulb.position.set(x, 6.5, z); scene.add(bulb);
-      const l = new THREE.PointLight(0xffb85c, 1.5, 22); l.position.set(x, 6.2, z); scene.add(l);
+      bulb.position.set(x, 6.5, z); proceduralGroup.add(bulb);
+      const l = new THREE.PointLight(0xffb85c, 1.5, 22); l.position.set(x, 6.2, z); proceduralGroup.add(l);
     }
     addLamp(-12, -26); addLamp(12, -26); addLamp(-18, 6); addLamp(18, 6); addLamp(0, 26); addLamp(-28, 36); addLamp(28, 36);
 
@@ -173,6 +175,130 @@
       scene.add(hill);
     }
 
-    return { colliders, fireGeo, FIRE_CNT, rainGeo, RAIN_CNT, rainPoints, skyMat };
+    const _gRay = new THREE.Raycaster();
+    const _wRay = new THREE.Raycaster();
+    const _down = new THREE.Vector3(0, -1, 0);
+    const _origin = new THREE.Vector3();
+    const _dir = new THREE.Vector3();
+
+    const mapObj = {
+      colliders, proceduralGroup, floor, customMapMeshes: [], customMapLoaded: false,
+      fireGeo, FIRE_CNT, rainGeo, RAIN_CNT, rainPoints, skyMat,
+      getGroundY(x, z, fromY = 25, maxDist = 40) {
+        if (!this.customMapLoaded || this.customMapMeshes.length === 0) return 0;
+        const candidates = [];
+        for (let i = 0; i < this.customMapMeshes.length; i++) {
+          const m = this.customMapMeshes[i];
+          const b = m.userData.box2D;
+          if (!b || (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ)) candidates.push(m);
+        }
+        if (candidates.length === 0) return 0;
+        _origin.set(x, fromY, z);
+        _gRay.set(_origin, _down);
+        _gRay.far = maxDist;
+        const hits = _gRay.intersectObjects(candidates, false);
+        return hits.length > 0 ? hits[0].point.y : 0;
+      },
+      hitsWall(x, y, z, dx, dz, dist = 0.85) {
+        if (!this.customMapLoaded || this.customMapMeshes.length === 0) return false;
+        const len = Math.hypot(dx, dz);
+        if (len < 0.001) return false;
+        const candidates = [];
+        const pad = dist + 0.5;
+        for (let i = 0; i < this.customMapMeshes.length; i++) {
+          const m = this.customMapMeshes[i];
+          const b = m.userData.box2D;
+          if (!b || (x >= b.minX - pad && x <= b.maxX + pad && z >= b.minZ - pad && z <= b.maxZ + pad)) candidates.push(m);
+        }
+        if (candidates.length === 0) return false;
+        _origin.set(x, y, z);
+        _dir.set(dx / len, 0, dz / len);
+        _wRay.set(_origin, _dir);
+        _wRay.far = dist;
+        const hits = _wRay.intersectObjects(candidates, false);
+        return hits.length > 0;
+      }
+    };
+
+    // Automatic Custom 3D Map Loader (models/map.glb)
+    if (THREE.GLTFLoader) {
+      const loader = new THREE.GLTFLoader();
+      loader.load(
+        'models/map.glb',
+        (gltf) => {
+          const root = gltf.scene;
+          root.updateMatrixWorld(true);
+
+          // 1. Hide embedded giant sky spheres so our Day/Sunset/Night sky & scale stay clean
+          const buildingBox = new THREE.Box3();
+          const allNonSphereBox = new THREE.Box3();
+          let hasBuildings = false;
+
+          root.traverse((obj) => {
+            if (!obj.isMesh) return;
+            const ln = (obj.name || '').toLowerCase();
+            if (ln.includes('sphere') || ln.includes('sky')) {
+              obj.visible = false;
+              return;
+            }
+            const mb = new THREE.Box3().setFromObject(obj);
+            if (!mb.isEmpty()) {
+              allNonSphereBox.union(mb);
+              if (ln.includes('zone_a') || ln.includes('house') || ln.includes('clock') || ln.includes('tower')) {
+                buildingBox.union(mb);
+                hasBuildings = true;
+              }
+            }
+          });
+
+          const refBox = hasBuildings ? buildingBox : allNonSphereBox;
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          refBox.getSize(size);
+          refBox.getCenter(center);
+
+          // Scale buildings to realistic human scale (~106m compound inside 124m arena)
+          const maxSpan = Math.max(0.1, size.x, size.z);
+          const scale = (ARENA_HALF * 1.72) / maxSpan;
+          root.scale.setScalar(scale);
+          root.position.set(-center.x * scale, -(refBox.min.y + 0.14) * scale, -center.z * scale);
+          root.updateMatrixWorld(true);
+
+          // 2. Register walkable meshes with 2D bounding boxes for ultra-fast mobile raycasting
+          root.traverse((obj) => {
+            if (!obj.isMesh || !obj.visible) return;
+            const ln = (obj.name || '').toLowerCase();
+            obj.receiveShadow = true;
+            // Keep castShadow off on heavy terrain/landscape for silky 60 FPS on Android tablets
+            obj.castShadow = !(ln.includes('landscape') || ln.includes('base_02') || ln.includes('plane'));
+            if (obj.material) {
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              mats.forEach((m) => { m.side = THREE.DoubleSide; });
+            }
+            const wb = new THREE.Box3().setFromObject(obj);
+            obj.userData.box2D = { minX: wb.min.x, maxX: wb.max.x, minZ: wb.min.z, maxZ: wb.max.z };
+            mapObj.customMapMeshes.push(obj);
+          });
+
+          // Hide procedural buildings & drop flat floor below as safety net
+          proceduralGroup.visible = false;
+          floor.position.y = -24;
+          colliders.length = 0;
+          scene.add(root);
+          mapObj.customMapLoaded = true;
+          console.log('[Real 3D Map Loaded] models/map.glb | scale=' + scale.toFixed(2) + ' | meshes=' + mapObj.customMapMeshes.length);
+          const toast = document.getElementById('banner-toast');
+          if (toast) {
+            toast.textContent = 'REAL CLOCK TOWER 3D LOADED!';
+            toast.style.opacity = '1';
+            setTimeout(() => { toast.style.opacity = '0'; }, 2800);
+          }
+        },
+        undefined,
+        () => { /* No models/map.glb yet — built-in Bermuda Clock Tower stays active */ }
+      );
+    }
+
+    return mapObj;
   };
 })();

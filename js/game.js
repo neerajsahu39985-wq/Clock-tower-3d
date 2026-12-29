@@ -712,6 +712,8 @@
   }
 
   const raycaster = new THREE.Raycaster();
+  const groundRay = new THREE.Raycaster();
+  const downVec = new THREE.Vector3(0, -1, 0);
   function spawnTracer(from, to, color = 0xffe066) {
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, to]), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 }));
     scene.add(line); tracers.push({ line, life: 0.09 });
@@ -1142,29 +1144,35 @@
       }
       $('btn-drive').style.display = 'flex';
     } else {
-      playerPos.x += (rightX * mx - fwdX * mz) * spd * dt;
-      playerPos.z += (rightZ * mx - fwdZ * mz) * spd * dt;
+      const stepX = (rightX * mx - fwdX * mz) * spd * dt;
+      const stepZ = (rightZ * mx - fwdZ * mz) * spd * dt;
+      if (!mapData.customMapLoaded || parachuting || !mapData.hitsWall(playerPos.x, playerPos.y - 0.55, playerPos.z, stepX, stepZ, 0.82)) {
+        playerPos.x += stepX;
+        playerPos.z += stepZ;
+      }
       resolvePlayerCollision(playerPos);
       const dj = Math.hypot(playerPos.x - jeep.group.position.x, playerPos.z - jeep.group.position.z);
       $('btn-drive').style.display = dj < 5.5 ? 'flex' : 'none';
     }
 
+    const curGroundY = mapData.customMapLoaded ? mapData.getGroundY(playerPos.x, playerPos.z, playerPos.y + 2.2, 24) : 0;
     if (parachuting) {
       playerPos.y -= 9.5 * dt;
-      $('alt-val').textContent = Math.max(0, Math.round(playerPos.y - 1.72)) + 'm';
+      $('alt-val').textContent = Math.max(0, Math.round(playerPos.y - (curGroundY + 1.72))) + 'm';
       playerChute.rotation.z = Math.sin(now * 0.004) * 0.08;
-      if (playerPos.y <= 1.72) {
-        playerPos.y = 1.72; onGround = true; parachuting = false;
+      if (playerPos.y <= curGroundY + 1.72) {
+        playerPos.y = curGroundY + 1.72; onGround = true; parachuting = false;
         playerChute.visible = false; $('alt-badge').style.display = 'none';
         pitch = 0;
-        spawnShards(new THREE.Vector3(playerPos.x, 0.25, playerPos.z), 0xe2e8f0);
+        spawnShards(new THREE.Vector3(playerPos.x, curGroundY + 0.25, playerPos.z), 0xe2e8f0);
         SFX.airdropLand(); screenShake = Math.max(screenShake, 0.16);
         showToast('LANDED! FIGHT SHURU!');
       }
     } else {
       playerVy -= 19.5 * dt; playerPos.y += playerVy * dt;
-      const targetY = crouching ? 1.08 : 1.72;
+      const targetY = curGroundY + (crouching ? 1.08 : 1.72);
       if (playerPos.y <= targetY) { playerPos.y = targetY; playerVy = 0; onGround = true; }
+      if (inJeep) jeep.group.position.y = curGroundY;
     }
 
     if (zoneRadius > zoneTarget) zoneRadius = Math.max(zoneTarget, zoneRadius - 0.85 * dt);
@@ -1217,8 +1225,9 @@
       if (!airdropCrate.landed) {
         airdropCrate.group.position.y -= 5.2 * dt;
         airdropCrate.group.rotation.y += dt * 0.6;
-        if (airdropCrate.group.position.y <= 0) {
-          airdropCrate.group.position.y = 0;
+        const dropGY = mapData.customMapLoaded ? mapData.getGroundY(airdropCrate.group.position.x, airdropCrate.group.position.z, airdropCrate.group.position.y + 2, 16) : 0;
+        if (airdropCrate.group.position.y <= dropGY) {
+          airdropCrate.group.position.y = dropGY;
           airdropCrate.landed = true;
           airdropCrate.chute.visible = false;
           airdropCrate.smoke.visible = true;
@@ -1302,6 +1311,11 @@
       }
       e.group.position.x = Math.max(-ARENA_HALF + 2, Math.min(ARENA_HALF - 2, e.group.position.x));
       e.group.position.z = Math.max(-ARENA_HALF + 2, Math.min(ARENA_HALF - 2, e.group.position.z));
+      if (mapData.customMapLoaded) {
+        e._gTick = (e._gTick || 0) + 1;
+        if (e._gTick % 6 === 1) e._targetGY = mapData.getGroundY(e.group.position.x, e.group.position.z, e.group.position.y + 4.5, 18);
+        e.group.position.y += ((e._targetGY || 0) - e.group.position.y) * Math.min(1, dt * 10);
+      }
 
       // Animate real rigged GLB skeleton bones OR fallback humanoid limbs while running
       e.walkPhase += dt * e.speed * 2.5;
