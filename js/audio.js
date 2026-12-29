@@ -1,0 +1,65 @@
+(function () {
+  let audioCtx = null;
+  let muted = false;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function playTone(freq, endFreq, dur, type, vol) {
+    if (muted || !audioCtx) return;
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+    if (endFreq && endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + dur);
+    }
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  }
+
+  function playNoise(dur, vol, filterFreq) {
+    if (muted || !audioCtx) return;
+    const len = Math.floor(audioCtx.sampleRate * dur);
+    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    const filt = audioCtx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.value = filterFreq || 1200;
+    const g = audioCtx.createGain();
+    const t = audioCtx.currentTime;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(filt); filt.connect(g); g.connect(audioCtx.destination);
+    src.start(t);
+  }
+
+  window.GameAudio = {
+    ensure: ensureAudio,
+    toggleMute() { muted = !muted; return muted; },
+    shoot() { playNoise(0.09, 0.22, 1600 + Math.random() * 400); playTone(170 + Math.random() * 25, 55, 0.08, 'sawtooth', 0.14); },
+    enemyShoot() { playNoise(0.07, 0.06, 900); playTone(120, 48, 0.07, 'square', 0.04); },
+    hit() { playTone(620, 260, 0.06, 'triangle', 0.11); },
+    headshot() { playTone(1180, 1780, 0.11, 'sine', 0.22); playTone(210, 75, 0.16, 'triangle', 0.18); },
+    kill() { playTone(520, 780, 0.14, 'triangle', 0.16); setTimeout(() => playTone(780, 1040, 0.18, 'sine', 0.14), 70); },
+    gloo() { playTone(280, 95, 0.34, 'sawtooth', 0.18); playTone(960, 1650, 0.26, 'sine', 0.15); playNoise(0.28, 0.14, 2400); },
+    med() { playTone(440, 660, 0.22, 'sine', 0.13); setTimeout(() => playTone(660, 880, 0.28, 'sine', 0.13), 120); setTimeout(() => playTone(880, 1180, 0.35, 'sine', 0.15), 250); },
+    hurt() { playTone(135, 52, 0.16, 'sawtooth', 0.18); },
+    jump() { playTone(150, 310, 0.14, 'sine', 0.09); },
+    booyah() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, f * 1.01, 0.45, 'triangle', 0.18), i * 110)); },
+    wave() { playTone(220, 440, 0.35, 'triangle', 0.16); setTimeout(() => playTone(330, 554, 0.4, 'sine', 0.13), 160); }
+  };
+})();

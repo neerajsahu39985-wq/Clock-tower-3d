@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Clock Tower 3D Survival</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+</head>
+<body>
+
+<div id="game-container"></div>
+<div id="dmg-vignette"></div>
+<div id="heal-vignette"></div>
+<div id="zone-vignette"></div>
+
+<div id="crosshair">
+  <div id="ch-top" class="ch-line"></div>
+  <div id="ch-bot" class="ch-line"></div>
+  <div id="ch-left" class="ch-line"></div>
+  <div id="ch-right" class="ch-line"></div>
+  <div id="ch-dot"></div>
+</div>
+<div id="hitmarker"></div>
+<div id="fx-layer"></div>
+<div id="banner-toast"></div>
+
+<div id="hud">
+  <div class="top-left-hud">
+    <canvas id="radar" width="164" height="164"></canvas>
+    <div class="wave-pill">
+      <div class="wave-title" id="wave-lbl">WAVE 1 / 3</div>
+      <div class="wave-val" id="alive-lbl">ALIVE: 4</div>
+    </div>
+  </div>
+  <div class="top-right-hud">
+    <div class="stat-chip">☠ <span id="kills-lbl">0</span></div>
+    <div class="stat-chip">🎯 <span id="hs-lbl">0</span></div>
+    <button id="btn-mute" title="Toggle Sound">🔊</button>
+  </div>
+  <div id="bottom-status">
+    <div id="med-progress-wrap"><div id="med-progress-bar"></div></div>
+    <div class="hp-wrap">
+      <div id="hp-fill"></div>
+      <div id="hp-text">200 / 200</div>
+    </div>
+    <div class="ammo-row">
+      <span id="zone-lbl">SAFE ZONE: 100%</span>
+      <span id="ammo-lbl">∞ AMMO • AUTO</span>
+    </div>
+  </div>
+</div>
+
+<div id="touch-layer">
+  <div id="joy-zone">
+    <div id="joy-base"><div id="joy-knob"></div></div>
+  </div>
+  <div id="look-zone"></div>
+  <button id="btn-fire" class="action-btn"><span>FIRE</span></button>
+  <button id="btn-gloo" class="action-btn">
+    <span class="badge-cnt" id="gloo-cnt">5</span>
+    <span class="btn-lbl">GLOO</span>
+  </button>
+  <button id="btn-med" class="action-btn">
+    <span class="badge-cnt" id="med-cnt">4</span>
+    <span class="btn-lbl">MED</span>
+  </button>
+  <button id="btn-jump" class="action-btn">
+    <span class="btn-lbl">JUMP</span>
+  </button>
+</div>
+
+<div id="start-overlay" class="overlay">
+  <div class="logo-tag">BERMUDA NIGHT ARENA • 3D MODULAR</div>
+  <h1>CLOCK TOWER<br>SURVIVAL</h1>
+  <p class="sub">Rainy midnight Clock Tower mein Shadow Raiders se bacho — <b>Gloo Wall</b> se cover lo, <b>Fast Medkit</b> se heal karo, aur <b>Headshots</b> maar kar BOOYAH jeeto!</p>
+  <div class="controls-strip">
+    <div class="ctrl-pill"><b>Left Stick / WASD</b> Move</div>
+    <div class="ctrl-pill"><b>Right Drag / Mouse</b> Aim</div>
+    <div class="ctrl-pill"><b>FIRE / Click</b> Shoot</div>
+    <div class="ctrl-pill"><b>GLOO (E)</b> Crystal Shield</div>
+    <div class="ctrl-pill"><b>MED (H)</b> Fast Heal</div>
+  </div>
+  <button id="btn-play" class="cta-btn">DEPLOY NOW</button>
+</div>
+
+<div id="end-overlay" class="overlay" style="display:none;">
+  <div class="logo-tag" id="end-tag">MATCH COMPLETE</div>
+  <h1 id="end-title">BOOYAH!</h1>
+  <p class="sub" id="end-sub">Clock Tower safe hai — tumne sabhi Shadow Raiders ko hara diya!</p>
+  <div class="stats-grid">
+    <div class="s-box"><div class="s-lbl">KILLS</div><div class="s-num" id="st-kills">0</div></div>
+    <div class="s-box"><div class="s-lbl">HEADSHOTS</div><div class="s-num" id="st-hs">0</div></div>
+    <div class="s-box"><div class="s-lbl">DAMAGE</div><div class="s-num" id="st-dmg">0</div></div>
+    <div class="s-box"><div class="s-lbl">TIME</div><div class="s-num" id="st-time">0s</div></div>
+  </div>
+  <button id="btn-retry" class="cta-btn">PLAY AGAIN</button>
+</div>
+
+<script src="js/audio.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/map.js"></script>
+<script src="js/models.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
