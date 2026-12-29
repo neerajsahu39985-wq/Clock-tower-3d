@@ -12,7 +12,7 @@
   scene.add(camera);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -643,7 +643,8 @@
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.05;
     g.add(body, band, ring);
-    g.position.set(x, 0, z);
+    const ly = mapData.customMapLoaded ? mapData.getGroundY(x, z, 18, 36) : 0;
+    g.position.set(x, ly, z);
     scene.add(g);
     lootBoxes.push({ group: g, x, z, life: 22 });
   }
@@ -1010,7 +1011,7 @@
   $('btn-med').addEventListener('touchstart', (e) => { e.preventDefault(); SFX.ensure(); useMedkit(); }, { passive: false });
   $('btn-med').addEventListener('click', (e) => { e.stopPropagation(); SFX.ensure(); useMedkit(); });
 
-  function doJump() { if (playing && onGround) { playerVy = 7.6; onGround = false; SFX.jump(); } }
+  function doJump() { if (playing && onGround) { playerVy = 9.4; onGround = false; SFX.jump(); } }
   $('btn-jump').addEventListener('touchstart', (e) => { e.preventDefault(); SFX.ensure(); doJump(); }, { passive: false });
   $('btn-jump').addEventListener('click', (e) => { e.stopPropagation(); SFX.ensure(); doJump(); });
 
@@ -1074,7 +1075,7 @@
     if (alokActive > 0) {
       alokActive = Math.max(0, alokActive - dt);
       hp = Math.min(maxHp, hp + 12 * dt);
-      alokRing.position.set(playerPos.x, 0.09, playerPos.z);
+      alokRing.position.set(playerPos.x, Math.max(0.09, playerPos.y - 1.6), playerPos.z);
       alokRing.rotation.z = now * 0.003;
       const pulse = 1 + Math.sin(now * 0.01) * 0.1;
       alokRing.scale.set(pulse, pulse, 1);
@@ -1096,25 +1097,33 @@
     if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
     const mag = Math.hypot(mx, mz); if (mag > 1) { mx /= mag; mz /= mag; }
 
-    const baseSpd = alokActive > 0 ? 11.8 : 9.0;
-    const spd = scoped ? baseSpd * 0.58 : baseSpd;
+    const isSprinting = !scoped && !crouching && mag > 0.78 && !inJeep;
+    const baseSpd = alokActive > 0 ? 22.5 : (parachuting ? 18.0 : (isSprinting ? 18.5 : 15.5));
+    const spd = scoped ? baseSpd * 0.55 : (crouching ? baseSpd * 0.68 : baseSpd);
+    const targetFov = scoped ? 24 : (inJeep ? 79 : (isSprinting ? 78 : 72));
+    if (Math.abs(camera.fov - targetFov) > 0.1) {
+      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10);
+      camera.updateProjectionMatrix();
+    }
     const fwdX = -Math.sin(yaw), fwdZ = -Math.cos(yaw), rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
 
     if (inJeep) {
-      const accel = -mz * 24;
+      const accel = -mz * 34;
       jeep.speed += accel * dt;
-      jeep.speed *= (1 - dt * 1.8);
-      jeep.speed = Math.max(-10, Math.min(24, jeep.speed));
+      jeep.speed *= (1 - dt * 1.5);
+      jeep.speed = Math.max(-14, Math.min(32, jeep.speed));
       if (Math.abs(jeep.speed) > 0.6) {
-        jeep.heading -= mx * 2.1 * dt * (jeep.speed >= 0 ? 1 : -1);
+        jeep.heading -= mx * 2.4 * dt * (jeep.speed >= 0 ? 1 : -1);
       }
       jeep.group.rotation.y = jeep.heading;
       jeep.group.position.x += -Math.sin(jeep.heading) * jeep.speed * dt;
       jeep.group.position.z += -Math.cos(jeep.heading) * jeep.speed * dt;
       jeep.group.position.x = Math.max(-ARENA_HALF + 3, Math.min(ARENA_HALF - 3, jeep.group.position.x));
       jeep.group.position.z = Math.max(-ARENA_HALF + 3, Math.min(ARENA_HALF - 3, jeep.group.position.z));
-      jeep.wheels.forEach((w) => { w.rotation.x += jeep.speed * dt * 0.9; });
-      playerPos.set(jeep.group.position.x, 1.95, jeep.group.position.z);
+      jeep.wheels.forEach((w) => { w.rotation.x += jeep.speed * dt * 1.1; });
+      const jGY = mapData.customMapLoaded ? mapData.getGroundY(jeep.group.position.x, jeep.group.position.z, jeep.group.position.y + 4, 18) : 0;
+      jeep.group.position.y += (jGY - jeep.group.position.y) * Math.min(1, dt * 12);
+      playerPos.set(jeep.group.position.x, jeep.group.position.y + 1.95, jeep.group.position.z);
       yaw = jeep.heading;
 
       // Roadkill enemies rammed at speed!
@@ -1146,9 +1155,13 @@
     } else {
       const stepX = (rightX * mx - fwdX * mz) * spd * dt;
       const stepZ = (rightZ * mx - fwdZ * mz) * spd * dt;
-      if (!mapData.customMapLoaded || parachuting || !mapData.hitsWall(playerPos.x, playerPos.y - 0.55, playerPos.z, stepX, stepZ, 0.82)) {
+      const rayY = playerPos.y - 0.15;
+      if (!mapData.customMapLoaded || parachuting) {
         playerPos.x += stepX;
         playerPos.z += stepZ;
+      } else {
+        if (Math.abs(stepX) > 0.0001 && !mapData.hitsWall(playerPos.x, rayY, playerPos.z, stepX, 0, 0.78)) playerPos.x += stepX;
+        if (Math.abs(stepZ) > 0.0001 && !mapData.hitsWall(playerPos.x, rayY, playerPos.z, 0, stepZ, 0.78)) playerPos.z += stepZ;
       }
       resolvePlayerCollision(playerPos);
       const dj = Math.hypot(playerPos.x - jeep.group.position.x, playerPos.z - jeep.group.position.z);
@@ -1157,7 +1170,7 @@
 
     const curGroundY = mapData.customMapLoaded ? mapData.getGroundY(playerPos.x, playerPos.z, playerPos.y + 2.2, 24) : 0;
     if (parachuting) {
-      playerPos.y -= 9.5 * dt;
+      playerPos.y -= 14.5 * dt;
       $('alt-val').textContent = Math.max(0, Math.round(playerPos.y - (curGroundY + 1.72))) + 'm';
       playerChute.rotation.z = Math.sin(now * 0.004) * 0.08;
       if (playerPos.y <= curGroundY + 1.72) {
@@ -1299,7 +1312,7 @@
     for (const e of enemies) {
       if (e.mixer) e.mixer.update(dt);
       const toP = new THREE.Vector3(playerPos.x - e.group.position.x, 0, playerPos.z - e.group.position.z);
-      const dist = toP.length(); e.group.lookAt(playerPos.x, 0, playerPos.z);
+      const dist = toP.length(); e.group.lookAt(playerPos.x, e.group.position.y, playerPos.z);
       if (dist > 8.5) {
         toP.normalize();
         e.group.position.x += toP.x * e.speed * dt;
@@ -1359,13 +1372,18 @@
       const dtDist = toT.length();
       if (dtDist > 1.8) {
         toT.normalize();
-        const bSpd = 8.4;
+        const bSpd = 14.5;
         squadBot.group.position.x += toT.x * bSpd * dt;
         squadBot.group.position.z += toT.z * bSpd * dt;
-        squadBot.walkPhase += dt * bSpd * 2.1;
+        squadBot.walkPhase += dt * bSpd * 1.6;
         const bs = Math.sin(squadBot.walkPhase) * 0.52;
         squadBot.limbs.legL.rotation.x = bs; squadBot.limbs.legR.rotation.x = -bs;
         squadBot.limbs.armL.rotation.x = -bs * 0.6;
+      }
+      if (mapData.customMapLoaded) {
+        squadBot._gTick = (squadBot._gTick || 0) + 1;
+        if (squadBot._gTick % 5 === 1) squadBot._targetGY = mapData.getGroundY(squadBot.group.position.x, squadBot.group.position.z, squadBot.group.position.y + 4.5, 18);
+        squadBot.group.position.y += ((squadBot._targetGY || 0) - squadBot.group.position.y) * Math.min(1, dt * 10);
       }
       // Aim & fire at nearest enemy
       let nearest = null, bestD = 38;
@@ -1374,7 +1392,7 @@
         if (d < bestD) { bestD = d; nearest = e; }
       });
       if (nearest) {
-        squadBot.group.lookAt(nearest.group.position.x, 0, nearest.group.position.z);
+        squadBot.group.lookAt(nearest.group.position.x, squadBot.group.position.y, nearest.group.position.z);
         squadBot.shootTimer -= dt;
         if (squadBot.shootTimer <= 0) {
           squadBot.shootTimer = 0.72;

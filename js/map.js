@@ -216,7 +216,12 @@
         _wRay.set(_origin, _dir);
         _wRay.far = dist;
         const hits = _wRay.intersectObjects(candidates, false);
-        return hits.length > 0;
+        for (let i = 0; i < hits.length; i++) {
+          const n = hits[i].face ? hits[i].face.normal : null;
+          // Ignore gentle walkable slopes (vertical normal > 0.55) so player climbs hills/stairs smoothly
+          if (!n || Math.abs(n.y) < 0.55) return true;
+        }
+        return false;
       }
     };
 
@@ -269,8 +274,8 @@
             if (!obj.isMesh || !obj.visible) return;
             const ln = (obj.name || '').toLowerCase();
             obj.receiveShadow = true;
-            // Keep castShadow off on heavy terrain/landscape for silky 60 FPS on Android tablets
-            obj.castShadow = !(ln.includes('landscape') || ln.includes('base_02') || ln.includes('plane'));
+            // Static custom map already has baked textures — keep castShadow off for 60 FPS on Android tablets
+            obj.castShadow = false;
             if (obj.material) {
               const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
               mats.forEach((m) => { m.side = THREE.DoubleSide; });
