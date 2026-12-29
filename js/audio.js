@@ -87,6 +87,21 @@
     wave() { playTone(220, 440, 0.35, 'triangle', 0.16); setTimeout(() => playTone(330, 554, 0.4, 'sine', 0.13), 160); },
     plane() { playNoise(1.6, 0.14, 240); playTone(92, 68, 1.5, 'sawtooth', 0.08); },
     airdropLand() { playTone(160, 48, 0.35, 'triangle', 0.22); playNoise(0.25, 0.15, 420); },
-    loot() { [587, 784, 988, 1319].forEach((f, i) => setTimeout(() => playTone(f, f * 1.02, 0.26, 'sine', 0.16), i * 70)); }
+    loot() { [587, 784, 988, 1319].forEach((f, i) => setTimeout(() => playTone(f, f * 1.02, 0.26, 'sine', 0.16), i * 70)); },
+    throwNade() { playTone(320, 560, 0.12, 'sine', 0.12); },
+    boom() {
+      playNoise(0.55, 0.42, 300);
+      playTone(105, 24, 0.52, 'sawtooth', 0.34);
+      playTone(62, 22, 0.6, 'triangle', 0.3);
+    },
+    streak(n) {
+      const notes = n >= 3 ? [523, 659, 784, 1046, 1318] : [523, 659, 880];
+      notes.forEach((f, i) => setTimeout(() => playTone(f, f * 1.03, 0.22, 'triangle', 0.17), i * 60));
+    },
+    coin() { playTone(980, 1480, 0.12, 'sine', 0.12); },
+    buy() { [659, 880, 1175].forEach((f, i) => setTimeout(() => playTone(f, f, 0.18, 'triangle', 0.15), i * 60)); },
+    jeepHorn() { playTone(165, 160, 0.2, 'sawtooth', 0.16); playTone(205, 200, 0.2, 'sawtooth', 0.14); },
+    roadkill() { playNoise(0.28, 0.32, 340); playTone(120, 38, 0.25, 'sawtooth', 0.28); },
+    fireball() { playNoise(0.32, 0.24, 480); playTone(240, 68, 0.3, 'sawtooth', 0.2); }
   };
 })();

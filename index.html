@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Clock Tower 3D Survival — v2.3</title>
+<title>Clock Tower 3D Survival — v2.5</title>
 <link rel="stylesheet" href="css/style.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -37,6 +37,7 @@
 <div id="hitmarker"></div>
 <div id="fx-layer"></div>
 <div id="banner-toast"></div>
+<div id="streak-banner"></div>
 
 <div id="hud">
   <div class="top-left-hud">
@@ -88,6 +89,10 @@
     <span class="badge-cnt" id="alok-cd">RDY</span>
     <span class="btn-lbl">ALOK</span>
   </button>
+  <button id="btn-nade" class="action-btn">
+    <span class="badge-cnt" id="nade-cnt">3</span>
+    <span class="btn-lbl">BOMB</span>
+  </button>
   <button id="btn-gloo" class="action-btn">
     <span class="badge-cnt" id="gloo-cnt">5</span>
     <span class="btn-lbl">GLOO</span>
@@ -96,13 +101,16 @@
     <span class="badge-cnt" id="med-cnt">4</span>
     <span class="btn-lbl">MED</span>
   </button>
+  <button id="btn-drive" class="action-btn" style="display:none;">
+    <span class="btn-lbl" id="drive-lbl">DRIVE</span>
+  </button>
   <button id="btn-jump" class="action-btn">
     <span class="btn-lbl">JUMP</span>
   </button>
 </div>
 
 <div id="start-overlay" class="overlay">
-  <div class="logo-tag">BERMUDA NIGHT ARENA • v2.3 TPP + AIRDROP</div>
+  <div class="logo-tag">BERMUDA MEGA ARENA • v2.5 SQUAD + JEEP</div>
   <h1>CLOCK TOWER<br>SURVIVAL</h1>
   <p class="sub"><b>Real Animated 3D Soldiers</b> ke khilaaf <b>AK-47, MP40 &amp; AWM Sniper Scope</b>, <b>Alok Aura</b>, aur <b>Gloo Wall</b> use karke BOOYAH jeeto!</p>
   <div class="controls-strip">
@@ -111,9 +119,26 @@
     <div class="ctrl-pill"><b>SCOPE (F)</b> Sniper Zoom</div>
     <div class="ctrl-pill"><b>ALOK (R)</b> Aura Heal + Speed</div>
     <div class="ctrl-pill"><b>GLOO (E)</b> Crystal Shield</div>
+    <div class="ctrl-pill"><b>BOMB (G)</b> Frag Grenade</div>
     <div class="ctrl-pill"><b>MED (H)</b> Fast Heal</div>
   </div>
+  <div class="lobby-bar">
+    <div class="coin-pill">🪙 <span id="lobby-coins">200</span></div>
+    <button id="btn-open-shop" class="mini-lobby-btn">SHOP &amp; SKINS</button>
+    <div class="weather-group">
+      <button class="wx-btn active" data-wx="night">NIGHT</button>
+      <button class="wx-btn" data-wx="sunset">SUNSET</button>
+      <button class="wx-btn" data-wx="day">DAY</button>
+    </div>
+  </div>
   <button id="btn-play" class="cta-btn">DEPLOY NOW</button>
+</div>
+
+<div id="shop-modal" class="overlay" style="display:none; z-index:50;">
+  <div class="logo-tag">ARMORY &amp; SKINS • 🪙 <span id="shop-coins">200</span></div>
+  <h2 class="shop-title">HERO &amp; GUN SHOP</h2>
+  <div class="shop-grid" id="shop-grid"></div>
+  <button id="btn-close-shop" class="cta-btn" style="margin-top:16px; padding:11px 32px; font-size:14px;">BACK TO LOBBY</button>
 </div>
 
 <div id="end-overlay" class="overlay" style="display:none;">

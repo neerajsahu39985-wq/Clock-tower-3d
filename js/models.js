@@ -300,7 +300,90 @@
       const hpR = hpL.clone(); hpR.position.x = 0.23; g.add(hpR);
 
       g.visible = false;
-      return { group: g, limbs: { legL, legR, armL, armR }, gunAccent: heroGunAccent };
+      return { group: g, limbs: { legL, legR, armL, armR }, gunAccent: heroGunAccent, jacketMat, goldMat, glowMat };
+    },
+
+    buildTeammateBot() {
+      // AI Squad Teammate (Kelly Neon inspired — yellow/cyan jacket + glowing visor)
+      const g = new THREE.Group();
+      const jacketMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5, metalness: 0.2 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.78 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xe0aa82, roughness: 0.62 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x1a1510, roughness: 0.72 });
+      const cyanMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+      const gunMat = new THREE.MeshStandardMaterial({ color: 0x262d38, metalness: 0.75, roughness: 0.3 });
+
+      const legL = new THREE.Group(); legL.position.set(-0.15, 0.82, 0);
+      const lMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.088, 0.82, 8), pantsMat);
+      lMesh.position.y = -0.41; legL.add(lMesh); g.add(legL);
+
+      const legR = new THREE.Group(); legR.position.set(0.15, 0.82, 0);
+      const rMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.088, 0.82, 8), pantsMat);
+      rMesh.position.y = -0.41; legR.add(rMesh); g.add(legR);
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.68, 0.28), jacketMat);
+      torso.position.y = 1.16; g.add(torso);
+
+      const armL = new THREE.Group(); armL.position.set(-0.34, 1.44, 0);
+      const alMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.072, 0.62, 8), jacketMat);
+      alMesh.position.y = -0.3; armL.add(alMesh); g.add(armL);
+
+      const armR = new THREE.Group(); armR.position.set(0.34, 1.44, 0);
+      const arMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.072, 0.62, 8), jacketMat);
+      arMesh.position.y = -0.24; arMesh.rotation.x = -0.85;
+      const botGun = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.11, 0.56), gunMat);
+      botGun.position.set(0, -0.3, 0.36);
+      armR.add(arMesh, botGun); g.add(armR);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), skinMat);
+      head.position.y = 1.74; g.add(head);
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.235, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+      hair.position.y = 1.77; g.add(hair);
+
+      // Ally floating diamond marker
+      const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), cyanMat);
+      marker.position.y = 2.35; g.add(marker);
+
+      return { group: g, limbs: { legL, legR, armL, armR }, marker };
+    },
+
+    buildTacticalJeep() {
+      const g = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3f4f3c, roughness: 0.65, metalness: 0.35 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.75, metalness: 0.4 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42, roughness: 0.15 });
+      const headMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
+      const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2e3d });
+
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.95, 4.4), bodyMat);
+      chassis.position.y = 0.98; g.add(chassis);
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 1.35), bodyMat);
+      hood.position.set(0, 1.38, -1.4); g.add(hood);
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.95, 2.2), darkMat);
+      cabin.position.set(0, 1.9, 0.3); g.add(cabin);
+      const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.68, 0.1), glassMat);
+      windshield.position.set(0, 1.92, -0.82); g.add(windshield);
+
+      const wheels = [];
+      [[-1.22, -1.35], [1.22, -1.35], [-1.22, 1.35], [1.22, 1.35]].forEach(([wx, wz]) => {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.42, 14), darkMat);
+        w.rotation.z = Math.PI / 2; w.position.set(wx, 0.52, wz);
+        g.add(w); wheels.push(w);
+      });
+
+      const hlL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.1), headMat);
+      hlL.position.set(-0.78, 1.15, -2.22); g.add(hlL);
+      const hlR = hlL.clone(); hlR.position.x = 0.78; g.add(hlR);
+
+      const tlL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.2, 0.1), tailMat);
+      tlL.position.set(-0.78, 1.15, 2.22); g.add(tlL);
+      const tlR = tlL.clone(); tlR.position.x = 0.78; g.add(tlR);
+
+      // Headlight beam light
+      const beam = new THREE.PointLight(0xfff3b0, 1.6, 18);
+      beam.position.set(0, 1.5, -3.2); g.add(beam);
+
+      return { group: g, wheels, heading: 0, speed: 0 };
     }
   };
 })();

@@ -301,3 +301,75 @@ canvas { display: block; width: 100%; height: 100%; }
   background: linear-gradient(135deg, #f59e0b, #b45309);
   border-color: #fef08a; color: #fff;
 }
+
+#btn-nade {
+  right: 194px; bottom: 26px; width: 58px; height: 58px;
+  background: radial-gradient(circle at 30% 30%, #fb923c, #9a3412);
+  border-color: #fed7aa; font-size: 10px;
+}
+#streak-banner {
+  position: fixed; top: 108px; left: 50%; transform: translateX(-50%) scale(0.8);
+  padding: 6px 22px; border-radius: 999px;
+  background: linear-gradient(90deg, rgba(220,38,38,0.92), rgba(245,158,11,0.92));
+  border: 2px solid #fef08a; color: #fff;
+  font-size: 16px; font-weight: 900; letter-spacing: 2px;
+  text-shadow: 0 2px 6px rgba(0,0,0,0.8);
+  box-shadow: 0 0 24px rgba(245,158,11,0.65);
+  pointer-events: none; z-index: 19; opacity: 0;
+  transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22,1,0.36,1);
+  white-space: nowrap;
+}
+#streak-banner.show { opacity: 1; transform: translateX(-50%) scale(1.06); }
+
+#btn-drive {
+  right: 194px; bottom: 98px; width: 62px; height: 62px;
+  background: radial-gradient(circle at 30% 30%, #22c55e, #15803d);
+  border-color: #bbf7d0; font-size: 10px;
+  box-shadow: 0 0 18px rgba(34,197,94,0.65);
+}
+#btn-drive.in-jeep {
+  background: radial-gradient(circle at 30% 30%, #ef4444, #991b1b);
+  border-color: #fecaca;
+}
+.lobby-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 8px; margin-bottom: 18px;
+}
+.coin-pill {
+  padding: 7px 14px; border-radius: 999px;
+  background: rgba(250,204,21,0.16); border: 1.5px solid #facc15;
+  color: #fef08a; font-size: 13px; font-weight: 900;
+}
+.mini-lobby-btn {
+  padding: 8px 16px; border-radius: 999px; border: 1.5px solid #38bdf8;
+  background: rgba(14,116,144,0.55); color: #e0f2fe;
+  font-size: 12px; font-weight: 900; letter-spacing: 0.8px; cursor: pointer;
+}
+.weather-group { display: flex; gap: 4px; background: rgba(255,255,255,0.08); padding: 3px; border-radius: 999px; }
+.wx-btn {
+  padding: 5px 11px; border-radius: 999px; border: none;
+  background: transparent; color: #cbd5e1; font-size: 11px; font-weight: 800; cursor: pointer;
+}
+.wx-btn.active { background: #f59e0b; color: #0f172a; }
+.shop-title {
+  font-size: 26px; font-weight: 900; color: #ffd43b; margin-bottom: 14px; letter-spacing: 1px;
+}
+.shop-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 10px; width: min(560px, 92vw); max-height: 55vh; overflow-y: auto; padding: 4px;
+}
+.shop-card {
+  background: rgba(15,23,42,0.88); border: 1.5px solid rgba(255,255,255,0.18);
+  border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 6px; align-items: center;
+}
+.shop-card.equipped { border-color: #22c55e; box-shadow: 0 0 14px rgba(34,197,94,0.35); }
+.shop-swatch { width: 42px; height: 42px; border-radius: 50%; border: 2px solid #fff; }
+.shop-name { font-size: 12px; font-weight: 900; color: #fff; }
+.shop-type { font-size: 10px; color: #94a3b8; font-weight: 700; text-transform: uppercase; }
+.shop-act {
+  width: 100%; padding: 6px 0; border-radius: 8px; border: none;
+  font-size: 11px; font-weight: 900; cursor: pointer;
+  background: #f59e0b; color: #0f172a;
+}
+.shop-act.equip { background: #38bdf8; color: #082f49; }
+.shop-act.done { background: #16a34a; color: #fff; }
