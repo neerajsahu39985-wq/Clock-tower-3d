@@ -51,7 +51,11 @@
     ensure: ensureAudio,
     toggleMute() { muted = !muted; return muted; },
     shoot(wpn) {
-      if (wpn === 'awm') {
+      if (wpn === 'm1887') {
+        playNoise(0.22, 0.36, 520);
+        playTone(115, 32, 0.2, 'sawtooth', 0.28);
+        playTone(290, 70, 0.12, 'square', 0.14);
+      } else if (wpn === 'awm') {
         playNoise(0.28, 0.34, 650);
         playTone(135, 34, 0.26, 'sawtooth', 0.26);
         playTone(420, 90, 0.14, 'triangle', 0.16);
@@ -80,6 +84,9 @@
     hurt() { playTone(135, 52, 0.16, 'sawtooth', 0.18); },
     jump() { playTone(150, 310, 0.14, 'sine', 0.09); },
     booyah() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, f * 1.01, 0.45, 'triangle', 0.18), i * 110)); },
-    wave() { playTone(220, 440, 0.35, 'triangle', 0.16); setTimeout(() => playTone(330, 554, 0.4, 'sine', 0.13), 160); }
+    wave() { playTone(220, 440, 0.35, 'triangle', 0.16); setTimeout(() => playTone(330, 554, 0.4, 'sine', 0.13), 160); },
+    plane() { playNoise(1.6, 0.14, 240); playTone(92, 68, 1.5, 'sawtooth', 0.08); },
+    airdropLand() { playTone(160, 48, 0.35, 'triangle', 0.22); playNoise(0.25, 0.15, 420); },
+    loot() { [587, 784, 988, 1319].forEach((f, i) => setTimeout(() => playTone(f, f * 1.02, 0.26, 'sine', 0.16), i * 70)); }
   };
 })();

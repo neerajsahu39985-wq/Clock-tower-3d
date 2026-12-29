@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Clock Tower 3D Survival — v2.1</title>
+<title>Clock Tower 3D Survival — v2.3</title>
 <link rel="stylesheet" href="css/style.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -52,11 +52,13 @@
     <button class="wpn-btn active" data-wpn="ak47"><b>1</b> AK-47</button>
     <button class="wpn-btn" data-wpn="mp40"><b>2</b> MP40</button>
     <button class="wpn-btn" data-wpn="awm"><b>3</b> AWM</button>
+    <button class="wpn-btn locked" id="btn-m1887" data-wpn="m1887"><b>4</b> M1887</button>
   </div>
 
   <div class="top-right-hud">
     <div class="stat-chip">☠ <span id="kills-lbl">0</span></div>
     <div class="stat-chip">🎯 <span id="hs-lbl">0</span></div>
+    <button id="btn-cam" title="Switch FPP / TPP">TPP</button>
     <button id="btn-mute" title="Toggle Sound">🔊</button>
   </div>
 
@@ -100,11 +102,12 @@
 </div>
 
 <div id="start-overlay" class="overlay">
-  <div class="logo-tag">BERMUDA NIGHT ARENA • v2.1 3D HUMANS</div>
+  <div class="logo-tag">BERMUDA NIGHT ARENA • v2.3 TPP + AIRDROP</div>
   <h1>CLOCK TOWER<br>SURVIVAL</h1>
   <p class="sub"><b>Real Animated 3D Soldiers</b> ke khilaaf <b>AK-47, MP40 &amp; AWM Sniper Scope</b>, <b>Alok Aura</b>, aur <b>Gloo Wall</b> use karke BOOYAH jeeto!</p>
   <div class="controls-strip">
-    <div class="ctrl-pill"><b>1 / 2 / 3</b> AK-47 • MP40 • AWM</div>
+    <div class="ctrl-pill"><b>C / TPP</b> 3rd-Person Mode</div>
+    <div class="ctrl-pill"><b>1–4</b> AK • MP40 • AWM • M1887</div>
     <div class="ctrl-pill"><b>SCOPE (F)</b> Sniper Zoom</div>
     <div class="ctrl-pill"><b>ALOK (R)</b> Aura Heal + Speed</div>
     <div class="ctrl-pill"><b>GLOO (E)</b> Crystal Shield</div>

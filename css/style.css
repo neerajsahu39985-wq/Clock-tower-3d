@@ -278,3 +278,26 @@ canvas { display: block; width: 100%; height: 100%; }
   #weapon-bar { top: auto; bottom: 56px; }
   #bottom-status { bottom: 10px; }
 }
+
+#btn-cam {
+  height: 36px; padding: 0 11px; border-radius: 10px;
+  border: 1.5px solid rgba(56,189,248,0.65);
+  background: rgba(10,18,32,0.82); color: #7dd3fc;
+  font-size: 11px; font-weight: 900; letter-spacing: 0.8px; cursor: pointer;
+}
+#btn-cam.tpp-on {
+  background: linear-gradient(135deg, #0284c7, #2563eb);
+  border-color: #bae6fd; color: #fff;
+  box-shadow: 0 0 12px rgba(56,189,248,0.5);
+}
+.wpn-btn.locked {
+  opacity: 0.42; border-style: dashed; pointer-events: none;
+}
+.wpn-btn.gold-unlocked {
+  border-color: #facc15; color: #fef08a;
+  box-shadow: 0 0 10px rgba(250,204,21,0.35);
+}
+.wpn-btn.gold-unlocked.active {
+  background: linear-gradient(135deg, #f59e0b, #b45309);
+  border-color: #fef08a; color: #fff;
+}

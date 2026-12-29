@@ -45,6 +45,11 @@
       name: 'AWM', mode: 'SNIPER', rate: 0.92, recoil: 0.11,
       bodyDmg: [130, 155], headDmg: [360, 410], tracer: 0xff5a36,
       zoomFov: 20, scopeTag: '6X AWM', color: 0x22c55e, barrelLen: 0.58
+    },
+    m1887: {
+      name: 'M1887 GOLD', mode: 'SHOTGUN', rate: 0.58, recoil: 0.095,
+      bodyDmg: [34, 42], headDmg: [82, 98], pellets: 5, spread: 0.055,
+      tracer: 0xffd43b, zoomFov: 56, scopeTag: 'IRON M1887', color: 0xfacc15, barrelLen: 0.30
     }
   };
   let curWpnKey = 'ak47';
@@ -69,6 +74,10 @@
   gunGroup.position.set(0.28, -0.26, -0.45);
   camera.add(gunGroup);
 
+  // 3rd-Person Hero Character (visible in TPP mode)
+  const playerHero = window.ModelLoader.buildPlayerHero();
+  scene.add(playerHero.group);
+
   // Alok Aura 3D Ring (follows player on ground)
   const alokRing = new THREE.Mesh(
     new THREE.RingGeometry(1.7, 2.35, 36),
@@ -92,7 +101,10 @@
   let playerVy = 0, onGround = true;
   let hp = 200, maxHp = 200, glooLeft = 5, medLeft = 4, medTimer = 0;
   let alokActive = 0, alokCooldown = 0;
-  let scoped = false;
+  let scoped = false, tppMode = false, heroWalkPhase = 0;
+  let m1887Unlocked = false;
+  let airdropTimer = 0, airdropDropped = false;
+  let airdropPlane = null, airdropCrate = null;
   let fireCooldown = 0, isFiring = false, recoilKick = 0;
   let wave = 1, kills = 0, headshots = 0, totalDamage = 0, matchStartTime = 0;
   let zoneRadius = 43, zoneTarget = 42, zoneDmgTimer = 0;
@@ -144,9 +156,14 @@
 
   function selectWeapon(key) {
     if (!WEAPONS[key]) return;
+    if (key === 'm1887' && !m1887Unlocked) {
+      showToast('AIRDROP LOOT KARO TO UNLOCK M1887!');
+      return;
+    }
     curWpnKey = key;
     const w = WEAPONS[key];
     gunMatAccent.color.setHex(w.color);
+    if (playerHero.gunAccent) playerHero.gunAccent.material.color.setHex(w.color);
     gunBarrel.scale.z = w.barrelLen / 0.36;
     gunScope.visible = (key === 'awm');
     $('ammo-lbl').textContent = `${w.name} • ${w.mode}`;
@@ -168,6 +185,93 @@
     SFX.alok();
     showToast('ALOK: DROP THE BEAT! (+SPEED +HEAL)');
     updateHud();
+  }
+
+  function toggleTPP() {
+    tppMode = !tppMode;
+    const btn = $('btn-cam');
+    if (btn) {
+      btn.textContent = tppMode ? 'FPP' : 'TPP';
+      btn.classList.toggle('tpp-on', tppMode);
+    }
+    if (tppMode && scoped) setScoped(false);
+    if (playing) showToast(tppMode ? '3RD-PERSON (TPP) ON' : '1ST-PERSON (FPP) ON');
+  }
+
+  function launchAirdrop() {
+    if (airdropDropped) return;
+    airdropDropped = true;
+    SFX.plane();
+    showToast('AIRDROP PLANE INCOMING! WATCH THE SKY');
+
+    const plane = new THREE.Group();
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0x374151, metalness: 0.6, roughness: 0.35 });
+    const fuse = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.5, 9.2), hullMat);
+    const wings = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.28, 2.2), hullMat);
+    wings.position.set(0, 0.1, -0.4);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.24, 1.4), hullMat);
+    tail.position.set(0, 0.7, 3.8);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.8, 1.4), new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
+    fin.position.set(0, 1.2, 3.8);
+    const lightL = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff2233 }));
+    lightL.position.set(-5.7, 0.2, -0.4);
+    const lightR = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), new THREE.MeshBasicMaterial({ color: 0x22ff66 }));
+    lightR.position.set(5.7, 0.2, -0.4);
+    plane.add(fuse, wings, tail, fin, lightL, lightR);
+
+    const dropX = (Math.random() - 0.5) * 14;
+    const dropZ = (Math.random() - 0.5) * 10 + 4;
+    plane.position.set(dropX, 27, -65);
+    scene.add(plane);
+    airdropPlane = { group: plane, dropX, dropZ, dropped: false };
+  }
+
+  function spawnAirdropCrate(x, z) {
+    const cg = new THREE.Group();
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(1.75, 1.75, 1.75),
+      new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.35, roughness: 0.45 })
+    );
+    box.position.y = 0.88;
+    const lid = new THREE.Mesh(
+      new THREE.BoxGeometry(1.88, 0.36, 1.88),
+      new THREE.MeshStandardMaterial({ color: 0x1e3a8a, metalness: 0.4, roughness: 0.4 })
+    );
+    lid.position.y = 1.65;
+    const goldBand = new THREE.Mesh(
+      new THREE.BoxGeometry(1.82, 0.22, 1.82),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+    );
+    goldBand.position.y = 0.9;
+
+    const chute = new THREE.Group();
+    const canopy = new THREE.Mesh(
+      new THREE.SphereGeometry(2.6, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, side: THREE.DoubleSide, roughness: 0.8 })
+    );
+    canopy.position.y = 4.6;
+    const ropeMat = new THREE.LineBasicMaterial({ color: 0xe2e8f0 });
+    [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]].forEach(([rx, rz]) => {
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(rx * 0.38, 1.8, rz * 0.38), new THREE.Vector3(rx, 4.7, rz)]),
+        ropeMat
+      );
+      chute.add(line);
+    });
+    chute.add(canopy);
+
+    // Tall red smoke flare beam so player spots the Airdrop easily
+    const smoke = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.55, 22, 10, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xff2e3d, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false })
+    );
+    smoke.position.y = 11.5;
+    smoke.visible = false;
+
+    cg.add(box, lid, goldBand, chute, smoke);
+    cg.position.set(x, 25, z);
+    scene.add(cg);
+    airdropCrate = { group: cg, chute, smoke, landed: false, x, z };
   }
 
   function drawEnemyHp(e) {
@@ -273,35 +377,55 @@
     muzzleFlash.material.opacity = 0.95; muzzleLight.intensity = curWpnKey === 'awm' ? 8.5 : 5.5;
     SFX.shoot(curWpnKey);
 
-    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
     const targets = [];
     enemies.forEach((e) => {
       e.group.traverse((o) => { if (o.isMesh && o.userData && o.userData.part) targets.push(o); });
     });
-    const hits = raycaster.intersectObjects(targets, false);
 
     const startWorld = new THREE.Vector3();
-    if (scoped) {
-      camera.getWorldPosition(startWorld);
-      startWorld.y -= 0.15;
+    if (scoped || tppMode) {
+      startWorld.set(playerPos.x, playerPos.y - 0.18, playerPos.z);
     } else {
       muzzleFlash.getWorldPosition(startWorld);
     }
-    let endWorld = raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 95);
 
-    if (hits.length > 0) {
-      const hit = hits[0]; endWorld = hit.point;
-      const e = hit.object.userData.enemy;
-      if (e) {
-        const isHs = hit.object.userData.part === 'head';
-        const range = isHs ? w.headDmg : w.bodyDmg;
-        const dmg = range[0] + Math.floor(Math.random() * (range[1] - range[0] + 1));
+    const pellets = w.pellets || 1;
+    const spread = w.spread || 0;
+    const dmgTotals = new Map();
+    const hsFlags = new Map();
+    let anyHs = false;
+
+    for (let pi = 0; pi < pellets; pi++) {
+      const sx = spread ? (Math.random() - 0.5) * spread * 2 : 0;
+      const sy = spread ? (Math.random() - 0.5) * spread * 2 : 0;
+      raycaster.setFromCamera(new THREE.Vector2(sx, sy), camera);
+      const hits = raycaster.intersectObjects(targets, false);
+      let endWorld = raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, pellets > 1 ? 38 : 95);
+
+      if (hits.length > 0) {
+        const hit = hits[0]; endWorld = hit.point;
+        const e = hit.object.userData.enemy;
+        if (e) {
+          const isHs = hit.object.userData.part === 'head';
+          const range = isHs ? w.headDmg : w.bodyDmg;
+          const dmg = range[0] + Math.floor(Math.random() * (range[1] - range[0] + 1));
+          dmgTotals.set(e, (dmgTotals.get(e) || 0) + dmg);
+          if (isHs) { hsFlags.set(e, true); anyHs = true; }
+          spawnShards(hit.point, isHs ? 0xffd43b : 0xff3b30);
+        }
+      }
+      spawnTracer(startWorld, endWorld, w.tracer);
+    }
+
+    if (dmgTotals.size > 0) {
+      if (anyHs) SFX.headshot(); else SFX.hit();
+      flashHitmarker(anyHs);
+      dmgTotals.forEach((dmg, e) => {
+        const isHs = !!hsFlags.get(e);
+        if (isHs) headshots++;
         e.hp -= dmg; totalDamage += dmg; e.hitFlash = 0.12;
-        if (isHs) { headshots++; SFX.headshot(); } else { SFX.hit(); }
-        flashHitmarker(isHs); popDamage(dmg, isHs);
-        spawnShards(hit.point, isHs ? 0xffd43b : 0xff3b30);
+        popDamage(dmg, isHs);
         drawEnemyHp(e);
-
         if (e.hp <= 0) {
           kills++; SFX.kill();
           spawnShards(e.group.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xff2233);
@@ -313,11 +437,10 @@
               setTimeout(() => { if (playing) spawnWave(wave + 1); }, 900);
             } else { endMatch(true); }
           }
-          updateHud();
         }
-      }
+      });
+      updateHud();
     }
-    spawnTracer(startWorld, endWorld, w.tracer);
   }
 
   function resolvePlayerCollision(pos) {
@@ -382,6 +505,8 @@
     tracers.forEach((t) => scene.remove(t.line));
     enemyBullets.forEach((b) => scene.remove(b.mesh));
     shards.forEach((s) => scene.remove(s.mesh));
+    if (airdropPlane) { scene.remove(airdropPlane.group); airdropPlane = null; }
+    if (airdropCrate) { scene.remove(airdropCrate.group); airdropCrate = null; }
     enemies = []; glooWalls = []; tracers = []; enemyBullets = []; shards = [];
   }
 
@@ -391,6 +516,10 @@
     hp = maxHp; glooLeft = 5; medLeft = 4; medTimer = 0;
     alokActive = 0; alokCooldown = 0; alokRing.visible = false;
     $('alok-vignette').style.opacity = '0';
+    m1887Unlocked = false;
+    const mBtn = $('btn-m1887');
+    if (mBtn) { mBtn.classList.add('locked'); mBtn.classList.remove('gold-unlocked'); }
+    airdropTimer = 8.0; airdropDropped = false;
     kills = 0; headshots = 0; totalDamage = 0; zoneRadius = 43; zoneTarget = 42; isFiring = false;
     matchStartTime = performance.now(); playing = true;
     selectWeapon('ak47'); setScoped(false);
@@ -402,7 +531,7 @@
 
   function endMatch(win) {
     playing = false; isFiring = false; setScoped(false);
-    alokRing.visible = false; $('alok-vignette').style.opacity = '0';
+    alokRing.visible = false; $('alok-vignette').style.opacity = '0'; playerHero.group.visible = false;
     const elapsed = Math.max(1, Math.round((performance.now() - matchStartTime) / 1000));
     hud.style.display = 'none'; touchLayer.style.display = 'none'; crosshair.style.display = 'none';
     endOverlay.style.display = 'flex';
@@ -417,6 +546,8 @@
   $('btn-play').addEventListener('click', startMatch);
   $('btn-retry').addEventListener('click', startMatch);
   $('btn-mute').addEventListener('click', () => { $('btn-mute').textContent = SFX.toggleMute() ? '🔇' : '🔊'; });
+  $('btn-cam').addEventListener('click', (e) => { e.stopPropagation(); SFX.ensure(); toggleTPP(); });
+  $('btn-cam').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); SFX.ensure(); toggleTPP(); }, { passive: false });
 
   document.querySelectorAll('.wpn-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => { e.stopPropagation(); SFX.ensure(); selectWeapon(btn.dataset.wpn); });
@@ -490,6 +621,8 @@
     if (e.code === 'Digit1') selectWeapon('ak47');
     if (e.code === 'Digit2') selectWeapon('mp40');
     if (e.code === 'Digit3') selectWeapon('awm');
+    if (e.code === 'Digit4') selectWeapon('m1887');
+    if (e.code === 'KeyC') toggleTPP();
     if (e.code === 'KeyF') setScoped(!scoped);
     if (e.code === 'KeyR') activateAlok();
     if (e.code === 'KeyE' || e.code === 'KeyQ') deployGlooWall();
@@ -521,7 +654,7 @@
       const a = now * 0.00024;
       camera.fov = 72; camera.updateProjectionMatrix();
       camera.position.set(Math.sin(a) * 26, 10.5, Math.cos(a) * 26 - 4);
-      camera.lookAt(0, 8, -22); gunGroup.visible = false;
+      camera.lookAt(0, 8, -22); gunGroup.visible = false; playerHero.group.visible = false;
       zoneMesh.scale.set(zoneRadius, 1, zoneRadius);
       renderer.render(scene, camera); return;
     }
@@ -549,7 +682,8 @@
       alokCooldown = Math.max(0, alokCooldown - dt);
     }
 
-    gunGroup.visible = !scoped;
+    gunGroup.visible = !scoped && !tppMode;
+    playerHero.group.visible = tppMode && !scoped;
     let mx = joyVec.x, mz = joyVec.y;
     if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
     if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
@@ -591,8 +725,82 @@
     gunGroup.position.set(0.28, -0.26 + bob, -0.45 + recoilKick * 1.6);
     gunGroup.rotation.x = recoilKick * 2.2;
 
-    camera.position.copy(playerPos); camera.rotation.order = 'YXZ';
-    camera.rotation.y = yaw; camera.rotation.x = pitch + recoilKick * 0.75;
+    // Airdrop countdown & animation
+    if (!airdropDropped) {
+      airdropTimer -= dt;
+      if (airdropTimer <= 0 || wave >= 2) launchAirdrop();
+    }
+    if (airdropPlane) {
+      airdropPlane.group.position.z += 28 * dt;
+      if (!airdropPlane.dropped && airdropPlane.group.position.z >= airdropPlane.dropZ) {
+        airdropPlane.dropped = true;
+        spawnAirdropCrate(airdropPlane.dropX, airdropPlane.dropZ);
+      }
+      if (airdropPlane.group.position.z > 75) {
+        scene.remove(airdropPlane.group); airdropPlane = null;
+      }
+    }
+    if (airdropCrate) {
+      if (!airdropCrate.landed) {
+        airdropCrate.group.position.y -= 5.2 * dt;
+        airdropCrate.group.rotation.y += dt * 0.6;
+        if (airdropCrate.group.position.y <= 0) {
+          airdropCrate.group.position.y = 0;
+          airdropCrate.landed = true;
+          airdropCrate.chute.visible = false;
+          airdropCrate.smoke.visible = true;
+          SFX.airdropLand();
+          showToast('AIRDROP LANDED! LAAL SMOKE KE PAAS JAO');
+        }
+      } else {
+        airdropCrate.smoke.rotation.y += dt * 1.4;
+        const dCrate = Math.hypot(playerPos.x - airdropCrate.x, playerPos.z - airdropCrate.z);
+        if (dCrate < 3.4) {
+          m1887Unlocked = true;
+          const mBtn = $('btn-m1887');
+          if (mBtn) { mBtn.classList.remove('locked'); mBtn.classList.add('gold-unlocked'); }
+          hp = Math.min(maxHp, hp + 50);
+          glooLeft = Math.min(8, glooLeft + 2);
+          medLeft = Math.min(6, medLeft + 1);
+          SFX.loot(); pulseScreen('heal-vignette', 320);
+          scene.remove(airdropCrate.group); airdropCrate = null;
+          selectWeapon('m1887');
+          showToast('AIRDROP LOOTED! GOLDEN M1887 UNLOCKED!');
+          updateHud();
+        }
+      }
+    }
+
+    // FPP vs TPP Over-The-Shoulder Camera + Animated Hero
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = yaw;
+    camera.rotation.x = pitch + recoilKick * 0.75;
+    if (tppMode && !scoped) {
+      playerHero.group.position.set(playerPos.x, playerPos.y - 1.72, playerPos.z);
+      playerHero.group.rotation.y = yaw;
+      if (mag > 0.1) {
+        heroWalkPhase += dt * spd * 1.45;
+        const hs = Math.sin(heroWalkPhase) * 0.58;
+        playerHero.limbs.legL.rotation.x = hs;
+        playerHero.limbs.legR.rotation.x = -hs;
+        playerHero.limbs.armL.rotation.x = -hs * 0.65;
+      } else {
+        playerHero.limbs.legL.rotation.x *= 0.8;
+        playerHero.limbs.legR.rotation.x *= 0.8;
+        playerHero.limbs.armL.rotation.x *= 0.8;
+      }
+      const camBack = 3.8, camRight = 0.68;
+      const cx = playerPos.x - fwdX * camBack + rightX * camRight;
+      const cz = playerPos.z - fwdZ * camBack + rightZ * camRight;
+      const cy = playerPos.y + 0.62 - Math.sin(pitch) * 1.4;
+      camera.position.set(
+        Math.max(-ARENA_HALF + 1.2, Math.min(ARENA_HALF - 1.2, cx)),
+        Math.max(1.2, cy),
+        Math.max(-ARENA_HALF + 1.2, Math.min(ARENA_HALF - 1.2, cz))
+      );
+    } else {
+      camera.position.copy(playerPos);
+    }
 
     for (const e of enemies) {
       if (e.mixer) e.mixer.update(dt);

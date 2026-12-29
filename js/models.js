@@ -245,6 +245,62 @@
       }
 
       return { group: g, body: bodyHit, head: headHit, mixer, rig, flashMat, limbs, sc };
+    },
+
+    buildPlayerHero() {
+      // Alok-style 3D tactical hero visible in 3rd-Person (TPP) mode
+      const g = new THREE.Group();
+      const jacketMat = new THREE.MeshStandardMaterial({ color: 0x161b26, roughness: 0.5, metalness: 0.3 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xffc82c, emissive: 0x5c3c00, roughness: 0.3, metalness: 0.75 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x10141c, roughness: 0.75 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xd9a07b, roughness: 0.6 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x0e1017, roughness: 0.7 });
+      const glowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const gunMat = new THREE.MeshStandardMaterial({ color: 0x262d38, metalness: 0.8, roughness: 0.25 });
+
+      const legL = new THREE.Group(); legL.position.set(-0.16, 0.84, 0);
+      const lMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.84, 8), pantsMat);
+      lMesh.position.y = -0.42; legL.add(lMesh); g.add(legL);
+
+      const legR = new THREE.Group(); legR.position.set(0.16, 0.84, 0);
+      const rMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.84, 8), pantsMat);
+      rMesh.position.y = -0.42; legR.add(rMesh); g.add(legR);
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.72, 0.32), jacketMat);
+      torso.position.y = 1.2; g.add(torso);
+
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.59, 0.14, 0.35), goldMat);
+      stripe.position.y = 1.36; g.add(stripe);
+
+      const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.44, 0.18), new THREE.MeshStandardMaterial({ color: 0x232938, roughness: 0.6 }));
+      backpack.position.set(0, 1.26, 0.22); g.add(backpack);
+      const bpGlow = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.04), glowMat);
+      bpGlow.position.set(0, 1.32, 0.32); g.add(bpGlow);
+
+      const armL = new THREE.Group(); armL.position.set(-0.37, 1.48, 0);
+      const alMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.66, 8), jacketMat);
+      alMesh.position.y = -0.31; armL.add(alMesh); g.add(armL);
+
+      const armR = new THREE.Group(); armR.position.set(0.37, 1.48, 0);
+      const arMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.64, 8), jacketMat);
+      arMesh.position.y = -0.26; arMesh.rotation.x = 0.85;
+      const heroGun = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.64), gunMat);
+      heroGun.position.set(0, -0.3, -0.38);
+      const heroGunAccent = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.28), goldMat);
+      heroGunAccent.position.set(0, -0.24, -0.45);
+      armR.add(arMesh, heroGun, heroGunAccent); g.add(armR);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 12), skinMat);
+      head.position.y = 1.8; g.add(head);
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.245, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
+      hair.position.y = 1.83; g.add(hair);
+      // Glowing DJ headphones ring
+      const hpL = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 10), goldMat);
+      hpL.rotation.z = Math.PI / 2; hpL.position.set(-0.23, 1.8, 0); g.add(hpL);
+      const hpR = hpL.clone(); hpR.position.x = 0.23; g.add(hpR);
+
+      g.visible = false;
+      return { group: g, limbs: { legL, legR, armL, armR }, gunAccent: heroGunAccent };
     }
   };
 })();
