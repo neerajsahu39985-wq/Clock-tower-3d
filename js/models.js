@@ -98,11 +98,11 @@
       }
     },
 
-    buildEnemyVisual(isBoss) {
+    buildEnemyVisual(isBoss, isZombie = false) {
       const sc = isBoss ? 1.32 : 1.0;
       const g = new THREE.Group();
       const key = isBoss ? 'boss' : 'enemy';
-      const gltf = cache[key] || (isBoss ? cache.enemy : null);
+      const gltf = isZombie ? null : (cache[key] || (isBoss ? cache.enemy : null));
 
       let mixer = null;
       let rig = null;
@@ -174,11 +174,12 @@
       } else {
         // Articulated Animated 3D Tactical Humanoid fallback
         flashMat = new THREE.MeshStandardMaterial({
-          color: isBoss ? 0x1e1326 : 0x1b2232,
+          color: isZombie ? 0x1e3a1e : (isBoss ? 0x1e1326 : 0x1b2232),
+          emissive: isZombie ? 0x0a2e0a : 0x000000,
           roughness: 0.58,
           metalness: 0.25
         });
-        const skinMat = new THREE.MeshStandardMaterial({ color: 0xd69f7e, roughness: 0.65 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: isZombie ? 0x65a30d : 0xd69f7e, roughness: 0.65 });
         const pantsMat = new THREE.MeshStandardMaterial({ color: 0x141821, roughness: 0.8 });
         const accentMat = new THREE.MeshStandardMaterial({
           color: isBoss ? 0xffb824 : 0xe63946,
@@ -187,7 +188,7 @@
           metalness: 0.45
         });
         const hairMat = new THREE.MeshStandardMaterial({ color: 0x11131a, roughness: 0.75 });
-        const shadesMat = new THREE.MeshBasicMaterial({ color: isBoss ? 0xffd43b : 0xff2e3d });
+        const shadesMat = new THREE.MeshBasicMaterial({ color: isZombie ? 0xa3e635 : (isBoss ? 0xffd43b : 0xff2e3d) });
         const gunMat = new THREE.MeshStandardMaterial({ color: 0x2a303c, metalness: 0.75, roughness: 0.3 });
 
         const legL = new THREE.Group(); legL.position.set(-0.18 * sc, 0.85 * sc, 0);
@@ -384,6 +385,31 @@
       beam.position.set(0, 1.5, -3.2); g.add(beam);
 
       return { group: g, wheels, heading: 0, speed: 0 };
+    },
+
+    buildParachuteCanopy() {
+      const chute = new THREE.Group();
+      const canopy = new THREE.Mesh(
+        new THREE.SphereGeometry(2.5, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
+        new THREE.MeshStandardMaterial({ color: 0xff6b22, side: THREE.DoubleSide, roughness: 0.65 })
+      );
+      canopy.position.y = 2.6;
+      const stripe = new THREE.Mesh(
+        new THREE.SphereGeometry(2.53, 16, 6, 0, Math.PI * 2, 0.2, 0.28),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide })
+      );
+      stripe.position.y = 2.6;
+      const ropeMat = new THREE.LineBasicMaterial({ color: 0xf8fafc });
+      [[-1.8, -1.5], [1.8, -1.5], [-1.8, 1.5], [1.8, 1.5]].forEach(([rx, rz]) => {
+        const line = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(rx * 0.2, 0.2, rz * 0.2), new THREE.Vector3(rx, 2.6, rz)]),
+          ropeMat
+        );
+        chute.add(line);
+      });
+      chute.add(canopy, stripe);
+      chute.visible = false;
+      return chute;
     }
   };
 })();

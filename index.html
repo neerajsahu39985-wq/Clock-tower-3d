@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Clock Tower 3D Survival — v2.5</title>
+<title>Clock Tower 3D Survival — v2.6</title>
 <link rel="stylesheet" href="css/style.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -37,6 +37,7 @@
 <div id="hitmarker"></div>
 <div id="fx-layer"></div>
 <div id="banner-toast"></div>
+<div id="alt-badge">🪂 ALTITUDE: <span id="alt-val">48m</span> — STEER TO LAND</div>
 <div id="streak-banner"></div>
 
 <div id="hud">
@@ -97,6 +98,9 @@
     <span class="badge-cnt" id="gloo-cnt">5</span>
     <span class="btn-lbl">GLOO</span>
   </button>
+  <button id="btn-emote" class="action-btn">
+    <span class="btn-lbl">EMOTE</span>
+  </button>
   <button id="btn-med" class="action-btn">
     <span class="badge-cnt" id="med-cnt">4</span>
     <span class="btn-lbl">MED</span>
@@ -110,7 +114,7 @@
 </div>
 
 <div id="start-overlay" class="overlay">
-  <div class="logo-tag">BERMUDA MEGA ARENA • v2.5 SQUAD + JEEP</div>
+  <div class="logo-tag">BERMUDA MEGA ARENA • v2.6 PARACHUTE + ZOMBIE</div>
   <h1>CLOCK TOWER<br>SURVIVAL</h1>
   <p class="sub"><b>Real Animated 3D Soldiers</b> ke khilaaf <b>AK-47, MP40 &amp; AWM Sniper Scope</b>, <b>Alok Aura</b>, aur <b>Gloo Wall</b> use karke BOOYAH jeeto!</p>
   <div class="controls-strip">
@@ -123,8 +127,14 @@
     <div class="ctrl-pill"><b>MED (H)</b> Fast Heal</div>
   </div>
   <div class="lobby-bar">
+    <div class="rank-pill" id="lobby-rank">🥉 BRONZE • 0 RP</div>
     <div class="coin-pill">🪙 <span id="lobby-coins">200</span></div>
+    <div class="coin-pill" style="border-color:#22c55e;color:#bbf7d0;">🏆 <span id="lobby-best">0</span></div>
     <button id="btn-open-shop" class="mini-lobby-btn">SHOP &amp; SKINS</button>
+    <div class="weather-group" id="mode-group">
+      <button class="mode-btn active" data-mode="classic">CLASSIC</button>
+      <button class="mode-btn" data-mode="zombie">ZOMBIE</button>
+    </div>
     <div class="weather-group">
       <button class="wx-btn active" data-wx="night">NIGHT</button>
       <button class="wx-btn" data-wx="sunset">SUNSET</button>
@@ -145,6 +155,7 @@
   <div class="logo-tag" id="end-tag">MATCH COMPLETE</div>
   <h1 id="end-title">BOOYAH!</h1>
   <p class="sub" id="end-sub">Clock Tower safe hai — tumne sabhi Shadow Raiders ko hara diya!</p>
+  <div class="rank-pill" id="end-rank" style="margin-bottom:14px;">🥉 BRONZE • 0 RP</div>
   <div class="stats-grid">
     <div class="s-box"><div class="s-lbl">KILLS</div><div class="s-num" id="st-kills">0</div></div>
     <div class="s-box"><div class="s-lbl">HEADSHOTS</div><div class="s-num" id="st-hs">0</div></div>

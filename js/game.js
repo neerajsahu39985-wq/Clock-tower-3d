@@ -77,6 +77,9 @@
   // 3rd-Person Hero Character (visible in TPP mode)
   const playerHero = window.ModelLoader.buildPlayerHero();
   scene.add(playerHero.group);
+  const playerChute = window.ModelLoader.buildParachuteCanopy();
+  playerChute.position.y = 1.9;
+  playerHero.group.add(playerChute);
 
   // AI Squad Teammate Bot (Kelly Neon)
   const squadBot = window.ModelLoader.buildTeammateBot();
@@ -123,7 +126,8 @@
   let fireCooldown = 0, isFiring = false, recoilKick = 0;
   let wave = 1, kills = 0, headshots = 0, totalDamage = 0, matchStartTime = 0;
   let zoneRadius = 60, zoneTarget = 58, zoneDmgTimer = 0;
-  let inJeep = false, bossFireballs = [], weatherMode = 'night';
+  let inJeep = false, bossFireballs = [], weatherMode = 'night', gameMode = 'classic';
+  let parachuting = false, emoteTimer = 0;
 
   // Persistent Gold Coins & Shop Skins
   const SHOP_ITEMS = [
@@ -134,13 +138,44 @@
     { id: 'gun_dragon', name: 'Dragon Crimson', type: 'gun', price: 180, color: 0xef4444, swatch: '#ef4444' },
     { id: 'gun_cobra', name: 'Cobra Cyan', type: 'gun', price: 240, color: 0x06b6d4, swatch: '#06b6d4' }
   ];
-  let saveData = { coins: 200, owned: ['hero_alok', 'gun_classic'], hero: 'hero_alok', gun: 'gun_classic' };
+  let saveData = { coins: 200, rp: 0, bestKills: 0, owned: ['hero_alok', 'gun_classic'], hero: 'hero_alok', gun: 'gun_classic' };
   try {
     const raw = localStorage.getItem('ct3d_save_v25');
     if (raw) saveData = Object.assign(saveData, JSON.parse(raw));
   } catch (err) {}
   function persistSave() {
     try { localStorage.setItem('ct3d_save_v25', JSON.stringify(saveData)); } catch (err) {}
+  }
+  function getRankInfo(rp) {
+    if (rp >= 1200) return { label: '🔥 GRANDMASTER', color: '#ff3b30' };
+    if (rp >= 750) return { label: '💎 HEROIC', color: '#c084fc' };
+    if (rp >= 400) return { label: '🥇 GOLD', color: '#facc15' };
+    if (rp >= 150) return { label: '🥈 SILVER', color: '#cbd5e1' };
+    return { label: '🥉 BRONZE', color: '#d97706' };
+  }
+  function updateRankUI() {
+    const r = getRankInfo(saveData.rp || 0);
+    const txt = `${r.label} • ${saveData.rp || 0} RP`;
+    if ($('lobby-rank')) { $('lobby-rank').textContent = txt; $('lobby-rank').style.borderColor = r.color; }
+    if ($('end-rank')) { $('end-rank').textContent = txt; $('end-rank').style.borderColor = r.color; }
+    if ($('lobby-best')) $('lobby-best').textContent = saveData.bestKills || 0;
+  }
+  function addRP(n) {
+    saveData.rp = (saveData.rp || 0) + n;
+    persistSave();
+    updateRankUI();
+  }
+  function setGameMode(m) {
+    gameMode = m;
+    document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === m));
+  }
+  function triggerEmote() {
+    if (!playing || parachuting || inJeep || emoteTimer > 0) return;
+    emoteTimer = 3.2;
+    if (scoped) setScoped(false);
+    SFX.emote();
+    $('btn-emote').classList.add('dancing');
+    showToast('VICTORY DANCE!');
   }
   function addCoins(n) {
     saveData.coins += n; persistSave();
@@ -411,8 +446,8 @@
     e.hpTex.needsUpdate = true;
   }
 
-  function spawnEnemy(isBoss = false) {
-    const vis = window.ModelLoader.buildEnemyVisual(isBoss);
+  function spawnEnemy(isBoss = false, isZombie = false) {
+    const vis = window.ModelLoader.buildEnemyVisual(isBoss, isZombie);
     const g = vis.group;
 
     const hpC = document.createElement('canvas'); hpC.width = 64; hpC.height = 10;
@@ -432,12 +467,12 @@
     g.position.set(sx, 0, sz);
     scene.add(g);
 
-    const maxH = isBoss ? 380 : (115 + (wave - 1) * 22);
+    const maxH = isBoss ? 380 : (isZombie ? (85 + wave * 18) : (115 + (wave - 1) * 22));
     const eObj = {
       group: g, body: vis.body, head: vis.head, mixer: vis.mixer, rig: vis.rig,
       flashMat: vis.flashMat, limbs: vis.limbs,
-      hpSprite, hpC, hpTex, hp: maxH, maxHp: maxH, isBoss,
-      speed: isBoss ? 3.7 : (3.0 + wave * 0.45 + Math.random() * 0.6),
+      hpSprite, hpC, hpTex, hp: maxH, maxHp: maxH, isBoss, isZombie,
+      speed: isBoss ? 3.7 : (isZombie ? (4.4 + Math.min(2.6, wave * 0.35)) : (3.0 + wave * 0.45 + Math.random() * 0.6)),
       shootTimer: 1.2 + Math.random() * 1.4,
       strafeDir: Math.random() > 0.5 ? 1 : -1,
       hitFlash: 0, walkPhase: Math.random() * Math.PI * 2
@@ -449,6 +484,16 @@
 
   function spawnWave(w) {
     wave = w;
+    if (gameMode === 'zombie') {
+      zoneTarget = Math.max(26, 58 - w * 4);
+      const cnt = Math.min(12, 4 + w * 2);
+      for (let i = 0; i < cnt; i++) spawnEnemy(false, true);
+      if (w % 3 === 0) spawnEnemy(true, false);
+      SFX.zombie();
+      showToast(`ZOMBIE WAVE ${w} — ${cnt} ZOMBIES RUSHING!`);
+      updateHud();
+      return;
+    }
     if (w === 1) {
       zoneTarget = 58; for (let i = 0; i < 4; i++) spawnEnemy(false);
       showToast('WAVE 1 — SHADOW RAIDERS INCOMING!');
@@ -580,7 +625,7 @@
     if (blasted > 0) {
       flashHitmarker(true);
       if (enemies.length === 0) {
-        if (wave < 3) {
+        if (gameMode === 'zombie' || wave < 3) {
           glooLeft = Math.min(8, glooLeft + 2); medLeft = Math.min(6, medLeft + 1); nadeLeft = Math.min(5, nadeLeft + 1);
           setTimeout(() => { if (playing) spawnWave(wave + 1); }, 900);
         } else { endMatch(true); }
@@ -660,13 +705,13 @@
         popDamage(dmg, isHs);
         drawEnemyHp(e);
         if (e.hp <= 0) {
-          kills++; addCoins(isHs ? 40 : 25); SFX.kill(); registerKillStreak(isHs);
+          kills++; addCoins(isHs ? 40 : 25); addRP(isHs ? 15 : 10); SFX.kill(); registerKillStreak(isHs);
           spawnLootBox(e.group.position.x, e.group.position.z);
           spawnShards(e.group.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xff2233);
           scene.remove(e.group);
           enemies = enemies.filter((x) => x !== e);
           if (enemies.length === 0) {
-            if (wave < 3) {
+            if (gameMode === 'zombie' || wave < 3) {
               glooLeft = Math.min(8, glooLeft + 2); medLeft = Math.min(6, medLeft + 1); nadeLeft = Math.min(5, nadeLeft + 1);
               setTimeout(() => { if (playing) spawnWave(wave + 1); }, 900);
             } else { endMatch(true); }
@@ -696,7 +741,7 @@
     const pct = Math.max(0, (hp / maxHp) * 100);
     const fill = $('hp-fill'); fill.style.width = pct + '%'; fill.className = pct < 35 ? 'low' : '';
     $('hp-text').textContent = `${Math.ceil(Math.max(0, hp))} / ${maxHp}`;
-    $('wave-lbl').textContent = `WAVE ${wave} / 3`;
+    $('wave-lbl').textContent = gameMode === 'zombie' ? `ZOMBIE W${wave}` : `WAVE ${wave} / 3`;
     $('alive-lbl').textContent = `ALIVE: ${enemies.length}`;
     $('kills-lbl').textContent = kills; $('hs-lbl').textContent = headshots;
     $('gloo-cnt').textContent = glooLeft; $('med-cnt').textContent = medLeft;
@@ -752,7 +797,12 @@
 
   function startMatch() {
     SFX.ensure(); clearEntities();
-    playerPos.set(0, 1.72, 28); playerVy = 0; onGround = true; yaw = 0; pitch = 0;
+    playerPos.set(0, 48, 22); playerVy = 0; onGround = false; yaw = 0; pitch = -0.35;
+    parachuting = true; emoteTimer = 0;
+    playerChute.visible = true;
+    $('alt-badge').style.display = 'block';
+    $('btn-emote').classList.remove('dancing');
+    SFX.chuteOpen();
     inJeep = false; jeep.group.position.set(6.5, 0, 20); jeep.heading = 0; jeep.speed = 0; jeep.group.rotation.y = 0;
     $('drive-lbl').textContent = 'DRIVE'; $('btn-drive').classList.remove('in-jeep'); $('btn-drive').style.display = 'none';
     squadBot.group.position.set(-3.2, 0, 26); squadBot.group.visible = true; squadBot.shootTimer = 0.8;
@@ -772,12 +822,12 @@
     startOverlay.style.display = 'none'; endOverlay.style.display = 'none';
     hud.style.display = 'block'; touchLayer.style.display = 'block'; crosshair.style.display = 'block';
     $('med-progress-wrap').style.opacity = '0';
-    spawnWave(1); updateHud();
+    spawnWave(1); updateHud(); showToast('PARACHUTE DROP! LANDING ZONE CHUNO');
   }
 
   function endMatch(win) {
     playing = false; isFiring = false; setScoped(false);
-    alokRing.visible = false; $('alok-vignette').style.opacity = '0'; playerHero.group.visible = false; squadBot.group.visible = false;
+    alokRing.visible = false; $('alok-vignette').style.opacity = '0'; playerHero.group.visible = false; squadBot.group.visible = false; playerChute.visible = false; $('alt-badge').style.display = 'none'; parachuting = false; emoteTimer = 0;
     const elapsed = Math.max(1, Math.round((performance.now() - matchStartTime) / 1000));
     hud.style.display = 'none'; touchLayer.style.display = 'none'; crosshair.style.display = 'none';
     endOverlay.style.display = 'flex';
@@ -785,8 +835,10 @@
     $('end-title').textContent = win ? 'BOOYAH!' : 'ELIMINATED';
     $('end-sub').textContent = win ? 'Clock Tower safe hai — tumne sabhi Shadow Raiders ko hara diya!' : 'Shadow Raiders ne gher liya! AWM Scope + Alok Aura use karke phir try karo.';
     $('st-kills').textContent = kills; $('st-hs').textContent = headshots;
+    if (kills > (saveData.bestKills || 0)) { saveData.bestKills = kills; persistSave(); }
+    updateRankUI();
     $('st-dmg').textContent = totalDamage; $('st-time').textContent = elapsed + 's';
-    if (win) { addCoins(150); SFX.booyah(); showToast('+150 BOOYAH COINS!'); }
+    if (win) { addCoins(150); addRP(60); SFX.booyah(); showToast('+150 COINS • +60 RP!'); }
   }
 
   $('btn-play').addEventListener('click', startMatch);
@@ -797,7 +849,10 @@
   document.querySelectorAll('.wx-btn').forEach((b) => b.addEventListener('click', () => { SFX.ensure(); setWeather(b.dataset.wx); }));
   $('btn-drive').addEventListener('click', (e) => { e.stopPropagation(); SFX.ensure(); toggleJeep(); });
   $('btn-drive').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); SFX.ensure(); toggleJeep(); }, { passive: false });
-  applyEquippedSkins(); renderShop();
+  document.querySelectorAll('.mode-btn').forEach((b) => b.addEventListener('click', () => { SFX.ensure(); setGameMode(b.dataset.mode); }));
+  $('btn-emote').addEventListener('click', (e) => { e.stopPropagation(); SFX.ensure(); triggerEmote(); });
+  $('btn-emote').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); SFX.ensure(); triggerEmote(); }, { passive: false });
+  applyEquippedSkins(); renderShop(); updateRankUI();
   $('btn-cam').addEventListener('click', (e) => { e.stopPropagation(); SFX.ensure(); toggleTPP(); });
   $('btn-cam').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); SFX.ensure(); toggleTPP(); }, { passive: false });
 
@@ -878,6 +933,7 @@
     if (e.code === 'Digit4') selectWeapon('m1887');
     if (e.code === 'KeyC') toggleTPP();
     if (e.code === 'KeyV') toggleJeep();
+    if (e.code === 'KeyB') triggerEmote();
     if (e.code === 'KeyF') setScoped(!scoped);
     if (e.code === 'KeyR') activateAlok();
     if (e.code === 'KeyG') throwGrenade();
@@ -938,8 +994,9 @@
       alokCooldown = Math.max(0, alokCooldown - dt);
     }
 
-    gunGroup.visible = !scoped && !tppMode && !inJeep;
-    playerHero.group.visible = tppMode && !scoped && !inJeep;
+    const showHero = (tppMode || parachuting || emoteTimer > 0) && !scoped && !inJeep;
+    gunGroup.visible = !scoped && !showHero && !inJeep;
+    playerHero.group.visible = showHero;
     let mx = joyVec.x, mz = joyVec.y;
     if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
     if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
@@ -977,13 +1034,13 @@
             SFX.roadkill(); screenShake = Math.max(screenShake, 0.35);
             popDamage(220, true);
             if (e.hp <= 0) {
-              kills++; addCoins(35); registerKillStreak(true);
+              kills++; addCoins(35); addRP(14); registerKillStreak(true);
               spawnLootBox(e.group.position.x, e.group.position.z);
               spawnShards(e.group.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xff2233);
               scene.remove(e.group); enemies.splice(i, 1);
               showToast('ROADKILL! +35 COINS');
               if (enemies.length === 0) {
-                if (wave < 3) {
+                if (gameMode === 'zombie' || wave < 3) {
                   glooLeft = Math.min(8, glooLeft + 2); medLeft = Math.min(6, medLeft + 1); nadeLeft = Math.min(5, nadeLeft + 1);
                   setTimeout(() => { if (playing) spawnWave(wave + 1); }, 900);
                 } else { endMatch(true); }
@@ -1002,8 +1059,22 @@
       $('btn-drive').style.display = dj < 5.5 ? 'flex' : 'none';
     }
 
-    playerVy -= 19.5 * dt; playerPos.y += playerVy * dt;
-    if (playerPos.y <= 1.72) { playerPos.y = 1.72; playerVy = 0; onGround = true; }
+    if (parachuting) {
+      playerPos.y -= 9.5 * dt;
+      $('alt-val').textContent = Math.max(0, Math.round(playerPos.y - 1.72)) + 'm';
+      playerChute.rotation.z = Math.sin(now * 0.004) * 0.08;
+      if (playerPos.y <= 1.72) {
+        playerPos.y = 1.72; onGround = true; parachuting = false;
+        playerChute.visible = false; $('alt-badge').style.display = 'none';
+        pitch = 0;
+        spawnShards(new THREE.Vector3(playerPos.x, 0.25, playerPos.z), 0xe2e8f0);
+        SFX.airdropLand(); screenShake = Math.max(screenShake, 0.16);
+        showToast('LANDED! FIGHT SHURU!');
+      }
+    } else {
+      playerVy -= 19.5 * dt; playerPos.y += playerVy * dt;
+      if (playerPos.y <= 1.72) { playerPos.y = 1.72; playerVy = 0; onGround = true; }
+    }
 
     if (zoneRadius > zoneTarget) zoneRadius = Math.max(zoneTarget, zoneRadius - 0.85 * dt);
     zoneMesh.scale.set(zoneRadius, 1, zoneRadius);
@@ -1079,10 +1150,22 @@
     camera.rotation.order = 'YXZ';
     camera.rotation.y = yaw;
     camera.rotation.x = pitch + recoilKick * 0.75;
-    if ((tppMode || inJeep) && !scoped) {
+    if ((tppMode || inJeep || parachuting || emoteTimer > 0) && !scoped) {
       playerHero.group.position.set(playerPos.x, playerPos.y - 1.72, playerPos.z);
       playerHero.group.rotation.y = yaw;
-      if (mag > 0.1) {
+      if (emoteTimer > 0) {
+        emoteTimer = Math.max(0, emoteTimer - dt);
+        playerHero.group.rotation.y = yaw + now * 0.006;
+        playerHero.group.position.y = (playerPos.y - 1.72) + Math.abs(Math.sin(now * 0.012)) * 0.38;
+        playerHero.limbs.armL.rotation.z = -2.4 + Math.sin(now * 0.02) * 0.35;
+        playerHero.limbs.armR.rotation.z = 2.4 - Math.sin(now * 0.02) * 0.35;
+        playerHero.limbs.legL.rotation.x = Math.sin(now * 0.016) * 0.45;
+        playerHero.limbs.legR.rotation.x = -Math.sin(now * 0.016) * 0.45;
+        if (emoteTimer <= 0) {
+          playerHero.limbs.armL.rotation.z = 0; playerHero.limbs.armR.rotation.z = 0;
+          $('btn-emote').classList.remove('dancing');
+        }
+      } else if (mag > 0.1) {
         heroWalkPhase += dt * spd * 1.45;
         const hs = Math.sin(heroWalkPhase) * 0.58;
         playerHero.limbs.legL.rotation.x = hs;
@@ -1093,7 +1176,7 @@
         playerHero.limbs.legR.rotation.x *= 0.8;
         playerHero.limbs.armL.rotation.x *= 0.8;
       }
-      const camBack = inJeep ? 7.6 : 3.8, camRight = inJeep ? 0.0 : 0.68;
+      const camBack = inJeep ? 7.6 : (parachuting ? 6.4 : 3.8), camRight = (inJeep || parachuting || emoteTimer > 0) ? 0.0 : 0.68;
       const cx = playerPos.x - fwdX * camBack + rightX * camRight;
       const cz = playerPos.z - fwdZ * camBack + rightZ * camRight;
       const cy = playerPos.y + 0.62 - Math.sin(pitch) * 1.4;
@@ -1139,7 +1222,13 @@
       }
 
       e.shootTimer -= dt;
-      if (e.shootTimer <= 0 && dist < 40) {
+      if (e.isZombie) {
+        if (!parachuting && dist < 2.2 && e.shootTimer <= 0) {
+          e.shootTimer = 0.85;
+          hp -= 12; SFX.hurt(); pulseScreen('dmg-vignette', 160); updateHud();
+          if (hp <= 0) endMatch(false);
+        }
+      } else if (!parachuting && e.shootTimer <= 0 && dist < 40) {
         e.shootTimer = e.isBoss ? 0.95 : (1.7 + Math.random() * 1.1);
         SFX.enemyShoot();
         const origin = e.group.position.clone().add(new THREE.Vector3(0, 1.5, 0));
@@ -1189,7 +1278,7 @@
             scene.remove(nearest.group);
             enemies = enemies.filter((x) => x !== nearest);
             if (enemies.length === 0) {
-              if (wave < 3) {
+              if (gameMode === 'zombie' || wave < 3) {
                 glooLeft = Math.min(8, glooLeft + 2); medLeft = Math.min(6, medLeft + 1); nadeLeft = Math.min(5, nadeLeft + 1);
                 setTimeout(() => { if (playing) spawnWave(wave + 1); }, 900);
               } else { endMatch(true); }

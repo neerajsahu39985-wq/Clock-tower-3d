@@ -102,6 +102,9 @@
     buy() { [659, 880, 1175].forEach((f, i) => setTimeout(() => playTone(f, f, 0.18, 'triangle', 0.15), i * 60)); },
     jeepHorn() { playTone(165, 160, 0.2, 'sawtooth', 0.16); playTone(205, 200, 0.2, 'sawtooth', 0.14); },
     roadkill() { playNoise(0.28, 0.32, 340); playTone(120, 38, 0.25, 'sawtooth', 0.28); },
-    fireball() { playNoise(0.32, 0.24, 480); playTone(240, 68, 0.3, 'sawtooth', 0.2); }
+    fireball() { playNoise(0.32, 0.24, 480); playTone(240, 68, 0.3, 'sawtooth', 0.2); },
+    emote() { [523, 659, 784, 659, 1046, 1175].forEach((f, i) => setTimeout(() => playTone(f, f * 1.04, 0.16, 'triangle', 0.16), i * 85)); },
+    zombie() { playTone(145, 78, 0.36, 'sawtooth', 0.12); },
+    chuteOpen() { playNoise(0.4, 0.18, 600); playTone(220, 120, 0.3, 'sine', 0.12); }
   };
 })();
