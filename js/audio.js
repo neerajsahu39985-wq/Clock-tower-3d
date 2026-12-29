@@ -50,7 +50,27 @@
   window.GameAudio = {
     ensure: ensureAudio,
     toggleMute() { muted = !muted; return muted; },
-    shoot() { playNoise(0.09, 0.22, 1600 + Math.random() * 400); playTone(170 + Math.random() * 25, 55, 0.08, 'sawtooth', 0.14); },
+    shoot(wpn) {
+      if (wpn === 'awm') {
+        playNoise(0.28, 0.34, 650);
+        playTone(135, 34, 0.26, 'sawtooth', 0.26);
+        playTone(420, 90, 0.14, 'triangle', 0.16);
+      } else if (wpn === 'mp40') {
+        playNoise(0.055, 0.16, 2200 + Math.random() * 500);
+        playTone(260 + Math.random() * 40, 90, 0.05, 'square', 0.09);
+      } else {
+        playNoise(0.09, 0.22, 1600 + Math.random() * 400);
+        playTone(170 + Math.random() * 25, 55, 0.08, 'sawtooth', 0.14);
+      }
+    },
+    switchWpn() { playTone(380, 560, 0.08, 'triangle', 0.1); },
+    scope(on) { playTone(on ? 520 : 680, on ? 740 : 420, 0.07, 'sine', 0.08); },
+    alok() {
+      [262, 330, 392, 523, 659].forEach((f, i) => {
+        setTimeout(() => playTone(f, f * 1.05, 0.32, 'sine', 0.14), i * 65);
+      });
+      playTone(110, 55, 0.45, 'triangle', 0.22);
+    },
     enemyShoot() { playNoise(0.07, 0.06, 900); playTone(120, 48, 0.07, 'square', 0.04); },
     hit() { playTone(620, 260, 0.06, 'triangle', 0.11); },
     headshot() { playTone(1180, 1780, 0.11, 'sine', 0.22); playTone(210, 75, 0.16, 'triangle', 0.18); },
