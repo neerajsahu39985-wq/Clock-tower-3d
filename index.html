@@ -38,7 +38,7 @@
 <div id="dmg-dir"><div class="dmg-arc"></div></div>
 <div id="kill-feed"></div>
 <div id="fx-layer"></div>
-<div id="cs-score-bar" style="display:none;"><span class="cs-you">YOU <b id="cs-you-sc">0</b></span><span class="cs-rnd" id="cs-rnd-lbl">ROUND 1</span><span class="cs-en"><b id="cs-en-sc">0</b> ENEMY</span></div>
+<div id="cs-score-bar" style="display:none;"><span class="cs-alive-you">🔵 <b id="cs-ally-alive">4</b></span><span class="cs-you">YOU <b id="cs-you-sc">0</b></span><span class="cs-rnd" id="cs-rnd-lbl">ROUND 1</span><span class="cs-en"><b id="cs-en-sc">0</b> ENEMY</span><span class="cs-alive-en"><b id="cs-en-alive">4</b> 🔴</span></div>
 <div id="banner-toast"></div>
 <div id="alt-badge">🪂 ALTITUDE: <span id="alt-val">48m</span> — STEER TO LAND</div>
 <div id="streak-banner"></div>
@@ -140,18 +140,14 @@
     <div class="coin-pill">🪙 <span id="lobby-coins">200</span></div>
     <div class="coin-pill" style="border-color:#22c55e;color:#bbf7d0;">🏆 <span id="lobby-best">0</span></div>
     <button id="btn-open-shop" class="mini-lobby-btn">SHOP &amp; SKINS</button>
-    <div class="weather-group" id="mode-group">
-      <button class="mode-btn active" data-mode="classic">CLASSIC</button>
-      <button class="mode-btn" data-mode="clash">CLASH 4v4</button>
-      <button class="mode-btn" data-mode="zombie">ZOMBIE</button>
-    </div>
+    <div class="coin-pill" style="border-color:#f97316;color:#fed7aa;">🔥 STREAK <span id="lobby-streak">0</span></div>
     <div class="weather-group">
       <button class="wx-btn active" data-wx="night">NIGHT</button>
       <button class="wx-btn" data-wx="sunset">SUNSET</button>
       <button class="wx-btn" data-wx="day">DAY</button>
     </div>
   </div>
-  <button id="btn-play" class="cta-btn">DEPLOY NOW</button>
+  <button id="btn-play" class="cta-btn">PLAY CLASH SQUAD 4v4</button>
 </div>
 
 <div id="shop-modal" class="overlay" style="display:none; z-index:50;">
