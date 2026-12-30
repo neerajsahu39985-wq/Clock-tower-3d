@@ -38,6 +38,7 @@
 <div id="dmg-dir"><div class="dmg-arc"></div></div>
 <div id="kill-feed"></div>
 <div id="fx-layer"></div>
+<div id="cs-score-bar" style="display:none;"><span class="cs-you">YOU <b id="cs-you-sc">0</b></span><span class="cs-rnd" id="cs-rnd-lbl">ROUND 1</span><span class="cs-en"><b id="cs-en-sc">0</b> ENEMY</span></div>
 <div id="banner-toast"></div>
 <div id="alt-badge">🪂 ALTITUDE: <span id="alt-val">48m</span> — STEER TO LAND</div>
 <div id="streak-banner"></div>
@@ -141,6 +142,7 @@
     <button id="btn-open-shop" class="mini-lobby-btn">SHOP &amp; SKINS</button>
     <div class="weather-group" id="mode-group">
       <button class="mode-btn active" data-mode="classic">CLASSIC</button>
+      <button class="mode-btn" data-mode="clash">CLASH 4v4</button>
       <button class="mode-btn" data-mode="zombie">ZOMBIE</button>
     </div>
     <div class="weather-group">
@@ -157,6 +159,13 @@
   <h2 class="shop-title">HERO &amp; GUN SHOP</h2>
   <div class="shop-grid" id="shop-grid"></div>
   <button id="btn-close-shop" class="cta-btn" style="margin-top:16px; padding:11px 32px; font-size:14px;">BACK TO LOBBY</button>
+</div>
+
+<div id="cs-shop-modal" class="overlay" style="display:none; z-index:55;">
+  <div class="logo-tag">CLASH SQUAD STORE • 💵 $<span id="cs-cash-lbl">500</span></div>
+  <h2 class="shop-title" id="cs-shop-title">ROUND 1 — BUY GEAR</h2>
+  <div class="shop-grid" id="cs-shop-grid"></div>
+  <button id="btn-cs-ready" class="cta-btn" style="margin-top:14px; padding:11px 36px; font-size:15px;">FIGHT NOW</button>
 </div>
 
 <div id="end-overlay" class="overlay" style="display:none;">

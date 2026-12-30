@@ -333,47 +333,77 @@
           'models/kelly.glb',
           (gltf) => {
             const model = gltf.scene;
-            const box = new THREE.Box3().setFromObject(model);
-            const h = Math.max(0.1, box.max.y - box.min.y);
-            const norm = 1.88 / h;
-            model.scale.setScalar(norm);
-            model.position.y = -box.min.y * norm;
-            // Face forward (-Z) away from TPP camera
-            model.rotation.y = Math.PI;
+            // Remove any embedded lights or cameras inside the GLB so they don't blow out lighting or lag GPU
+            const toRemove = [];
             model.traverse((obj) => {
+              if (obj.isLight || obj.isCamera || /sun|camera/i.test(obj.name || '')) toRemove.push(obj);
               if (obj.isSkinnedMesh || obj.isMesh) {
                 obj.frustumCulled = false;
-                obj.castShadow = true;
-                obj.receiveShadow = true;
+                obj.castShadow = false;
+                obj.receiveShadow = false;
               }
             });
+            toRemove.forEach((o) => { if (o.parent) o.parent.remove(o); });
 
-            // Capture Mixamo bind pose BEFORE animation mixer plays so running/idle stays clean
+            // Apply standing base pose (animations[1]) ONCE if present so Kelly starts upright (NOT mid-dance!)
+            if (gltf.animations && gltf.animations.length > 1) {
+              const baseMixer = new THREE.AnimationMixer(model);
+              const baseAct = baseMixer.clipAction(gltf.animations[1]);
+              baseAct.play();
+              baseMixer.update(0.01);
+              baseMixer.stopAllAction();
+            }
+
+            // Compute exact human height from skeleton bones (Head to Feet = 89.2cm -> 1.78m) so feet sit at y=0
+            model.updateMatrixWorld(true);
+            let headY = 0, footY = 9999;
+            model.traverse((o) => {
+              const n = (o.name || '').toLowerCase();
+              if (n.includes('head_end') || n.includes('head_06')) {
+                const wp = new THREE.Vector3(); o.getWorldPosition(wp);
+                if (wp.y > headY) headY = wp.y;
+              }
+              if (n.includes('foot')) {
+                const wp = new THREE.Vector3(); o.getWorldPosition(wp);
+                if (wp.y < footY) footY = wp.y;
+              }
+            });
+            const skelH = (headY > 10 && footY < 9999) ? Math.max(10, headY) : 89.2;
+            const norm = 1.78 / skelH;
+            model.scale.setScalar(norm);
+            model.position.set(0, 0, 0);
+            // Face forward (-Z) away from over-the-shoulder TPP camera
+            model.rotation.y = Math.PI;
+
             const rig = findBones(model);
+            // Normalize hips & spine upright so she never leans from dance pose
+            if (rig.hips) rig.hips.baseQ.identity();
             heroObj.rig = rig;
             heroObj.kellyModel = model;
 
             if (gltf.animations && gltf.animations.length > 0 && gltf.animations[0].duration > 0.1) {
               const mixer = new THREE.AnimationMixer(model);
               const act = mixer.clipAction(gltf.animations[0]);
+              act.setEffectiveWeight(0);
               act.play();
               act.paused = true;
               heroObj.mixer = mixer;
               heroObj.danceAction = act;
             }
 
-            // Attach real 3D AK-47 Evil Dragon to Kelly's right hand
+            // Attach real 3D AK-47 Evil Dragon right into Kelly's right hand + muzzle point
             if (rig.rightHand && rig.rightHand.node) {
               const akLoader = new THREE.GLTFLoader();
               akLoader.load('models/ak47_dragon.glb', (akGltf) => {
                 const ak = akGltf.scene;
                 const ab = new THREE.Box3().setFromObject(ak);
                 const asz = new THREE.Vector3(); ab.getSize(asz);
-                const aScale = (0.76 / Math.max(0.05, asz.x, asz.z)) / norm;
+                const aScale = (0.82 / Math.max(0.05, asz.x, asz.z)) / norm;
                 ak.scale.setScalar(aScale);
                 ak.rotation.set(0, -Math.PI / 2, 0);
-                ak.position.set(0, 0.04 / norm, 0.14 / norm);
+                ak.position.set(0, 0.04 / norm, 0.16 / norm);
                 rig.rightHand.node.add(ak);
+                heroObj.handGun = ak;
               }, undefined, () => {});
             }
 
@@ -381,7 +411,7 @@
             fallbackGroup.visible = false;
             g.add(model);
             heroObj.kellyLoaded = true;
-            console.log('[Real 3D Hero Loaded] models/kelly.glb');
+            console.log('[Real 3D Hero Loaded] models/kelly.glb norm=' + norm.toFixed(4));
           },
           undefined,
           () => { /* Keep procedural hero fallback if kelly.glb missing */ }

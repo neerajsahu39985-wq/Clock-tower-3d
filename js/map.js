@@ -136,7 +136,7 @@
     addLamp(-12, -26); addLamp(12, -26); addLamp(-18, 6); addLamp(18, 6); addLamp(0, 26); addLamp(-28, 36); addLamp(28, 36);
 
     // Fire embers & Rain
-    const FIRE_CNT = 60;
+    const FIRE_CNT = 28;
     const firePos = new Float32Array(FIRE_CNT * 3);
     for (let i = 0; i < FIRE_CNT; i++) {
       firePos[i * 3] = (Math.random() - 0.5) * 11;
@@ -147,7 +147,7 @@
     fireGeo.setAttribute('position', new THREE.BufferAttribute(firePos, 3));
     scene.add(new THREE.Points(fireGeo, new THREE.PointsMaterial({ color: 0xff7722, size: 0.82, transparent: true, opacity: 0.85 })));
 
-    const RAIN_CNT = 820;
+    const RAIN_CNT = 220;
     const rainPos = new Float32Array(RAIN_CNT * 3);
     for (let i = 0; i < RAIN_CNT; i++) {
       rainPos[i * 3] = (Math.random() - 0.5) * 124;
@@ -285,8 +285,9 @@
             mapObj.customMapMeshes.push(obj);
           });
 
-          // Hide procedural buildings & drop flat floor below as safety net
+          // Fully remove procedural buildings & its 7 PointLights from scene for massive mobile FPS boost
           proceduralGroup.visible = false;
+          scene.remove(proceduralGroup);
           floor.position.y = -24;
           colliders.length = 0;
           scene.add(root);

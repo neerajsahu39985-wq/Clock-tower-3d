@@ -11,11 +11,10 @@
   const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 260);
   scene.add(camera);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.16;
   container.appendChild(renderer.domElement);
@@ -179,7 +178,11 @@
   let screenShake = 0, streakCount = 0, streakTimer = 0;
   let lootBoxes = [], grenades = [], shockwaves = [], shells = [], stepTimer = 0;
   let alokActive = 0, alokCooldown = 0;
-  let scoped = false, tppMode = false, heroWalkPhase = 0;
+  let scoped = false, tppMode = true, heroWalkPhase = 0;
+  let csRound = 1, csYouWins = 0, csEnemyWins = 0, csCash = 500, csShopOpen = false;
+  let _pGroundTick = 0, _cachedGroundY = 0;
+  const csExtraBots = [window.ModelLoader.buildTeammateBot(), window.ModelLoader.buildTeammateBot()];
+  csExtraBots.forEach((b) => { b.group.visible = false; b.shootTimer = 1.0; b.walkPhase = 0; scene.add(b.group); });
   let m1887Unlocked = false;
   let airdropTimer = 0, airdropDropped = false;
   let airdropPlane = null, airdropCrate = null;
@@ -741,10 +744,7 @@
     if (blasted > 0) {
       flashHitmarker(true);
       if (enemies.length === 0) {
-        if (gameMode === 'zombie' || wave < 3) {
-          glooLeft = Math.min(8, glooLeft + 2); medLeft = Math.min(6, medLeft + 1); nadeLeft = Math.min(5, nadeLeft + 1);
-          setTimeout(() => { if (playing) spawnWave(wave + 1); }, 900);
-        } else { endMatch(true); }
+        onAllEnemiesCleared();
       }
       updateHud();
     }
@@ -783,7 +783,12 @@
 
     const startWorld = new THREE.Vector3();
     if (scoped || tppMode) {
-      startWorld.set(playerPos.x, playerPos.y - 0.18, playerPos.z);
+      if (tppMode && !scoped) {
+        const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+        startWorld.set(playerPos.x + rx * 0.34 + fx * 0.65, playerPos.y - 0.28, playerPos.z + rz * 0.34 + fz * 0.65);
+      } else {
+        startWorld.set(playerPos.x, playerPos.y - 0.18, playerPos.z);
+      }
     } else {
       muzzleFlash.getWorldPosition(startWorld);
     }
@@ -832,10 +837,7 @@
           scene.remove(e.group);
           enemies = enemies.filter((x) => x !== e);
           if (enemies.length === 0) {
-            if (gameMode === 'zombie' || wave < 3) {
-              glooLeft = Math.min(8, glooLeft + 2); medLeft = Math.min(6, medLeft + 1); nadeLeft = Math.min(5, nadeLeft + 1);
-              setTimeout(() => { if (playing) spawnWave(wave + 1); }, 900);
-            } else { endMatch(true); }
+            onAllEnemiesCleared();
           }
         }
       });
@@ -919,6 +921,113 @@
     enemies = []; glooWalls = []; tracers = []; enemyBullets = []; shards = [];
   }
 
+  const CS_ITEMS = [
+    { id: 'cs_mp40', name: 'MP40 Cobra', price: 1200, desc: 'Fast SMG', apply() { selectWeapon('mp40'); } },
+    { id: 'cs_m1887', name: 'M1887 Shotgun', price: 1600, desc: 'One-Tap Blast', apply() { m1887Unlocked = true; $('slot-m1887').classList.remove('locked'); selectWeapon('m1887'); } },
+    { id: 'cs_awm', name: 'AWM Sniper', price: 2000, desc: '6X Headshot', apply() { selectWeapon('awm'); } },
+    { id: 'cs_gloo', name: 'Gloo Wall +2', price: 400, desc: 'Instant Cover', apply() { glooLeft = Math.min(8, glooLeft + 2); } },
+    { id: 'cs_med', name: 'Medkit +2', price: 300, desc: 'Fast Heal', apply() { medLeft = Math.min(6, medLeft + 2); } },
+    { id: 'cs_nade', name: 'Grenade +2', price: 400, desc: 'Frag Bomb', apply() { nadeLeft = Math.min(5, nadeLeft + 2); } },
+    { id: 'cs_vest', name: 'Level 3 Vest', price: 600, desc: '+50 Max HP', apply() { maxHp = Math.min(200, maxHp + 50); hp = maxHp; } }
+  ];
+
+  function updateCsScorebar() {
+    const bar = $('cs-score-bar');
+    if (!bar) return;
+    if (gameMode === 'clash' && playing) {
+      bar.style.display = 'flex';
+      $('cs-you-sc').textContent = csYouWins;
+      $('cs-en-sc').textContent = csEnemyWins;
+      $('cs-rnd-lbl').textContent = `ROUND ${csRound}`;
+    } else {
+      bar.style.display = 'none';
+    }
+  }
+
+  function renderCsShop() {
+    $('cs-cash-lbl').textContent = csCash;
+    $('cs-shop-title').textContent = `ROUND ${csRound} — BUY GEAR`;
+    const grid = $('cs-shop-grid');
+    grid.innerHTML = '';
+    CS_ITEMS.forEach((it) => {
+      const card = document.createElement('div');
+      card.className = 'shop-card';
+      const afford = csCash >= it.price;
+      card.innerHTML = `<div class="sc-name">${it.name}</div><div style="font-size:10px;color:#94a3b8;margin:2px 0 6px;">${it.desc}</div><button class="sc-btn" ${afford ? '' : 'style="opacity:0.45;"'}>$${it.price}</button>`;
+      card.querySelector('button').onclick = () => {
+        SFX.ensure();
+        if (csCash < it.price) { showToast('CASH KAM HAI!'); return; }
+        csCash -= it.price;
+        it.apply();
+        SFX.buy();
+        updateHud();
+        renderCsShop();
+        showToast(`${it.name} BOUGHT!`);
+      };
+      grid.appendChild(card);
+    });
+  }
+
+  function startClashRound() {
+    clearEntities();
+    csShopOpen = true;
+    isFiring = false; setScoped(false);
+    hp = maxHp;
+    ammoMap = { ak47: 30, mp40: 32, awm: 5, m1887: 2 };
+    reloadTimer = 0;
+    const baseGY = mapData.customMapLoaded ? mapData.getGroundY(0, 22, 25, 45) : 0;
+    playerPos.set(0, baseGY + 1.72, 22); playerVy = 0; onGround = true; yaw = 0; pitch = 0;
+    parachuting = false; playerChute.visible = false; $('alt-badge').style.display = 'none';
+    squadBot.group.position.set(-4, baseGY, 23); squadBot.group.visible = true;
+    csExtraBots[0].group.position.set(4, baseGY, 23); csExtraBots[0].group.visible = true;
+    csExtraBots[1].group.position.set(-8, baseGY, 21); csExtraBots[1].group.visible = true;
+    zoneRadius = 42; zoneTarget = 22;
+    wave = csRound;
+    for (let i = 0; i < 4; i++) spawnEnemy(false, false);
+    enemies.forEach((e, idx) => {
+      const ex = -12 + idx * 8, ez = -18 - (idx % 2) * 5;
+      const egy = mapData.customMapLoaded ? mapData.getGroundY(ex, ez, 25, 45) : 0;
+      e.group.position.set(ex, egy, ez);
+    });
+    updateCsScorebar();
+    updateHud();
+    renderCsShop();
+    $('cs-shop-modal').style.display = 'flex';
+  }
+
+  function onClashRoundEnd(playerWon) {
+    if (playerWon) {
+      csYouWins++; csCash += 1500;
+      showStreak(`ROUND ${csRound} WON!`, 2);
+      SFX.booyah();
+    } else {
+      csEnemyWins++; csCash += 1200;
+      showToast(`ROUND ${csRound} LOST! +$1200`);
+    }
+    updateCsScorebar();
+    if (csYouWins >= 4) { setTimeout(() => endMatch(true), 900); return; }
+    if (csEnemyWins >= 4) { setTimeout(() => endMatch(false), 900); return; }
+    csRound++;
+    setTimeout(() => { if (playing) startClashRound(); }, 1300);
+  }
+
+  $('btn-cs-ready').addEventListener('click', () => {
+    SFX.ensure();
+    csShopOpen = false;
+    $('cs-shop-modal').style.display = 'none';
+    showToast(`CLASH SQUAD ROUND ${csRound} — FIGHT!`);
+  });
+
+  function onAllEnemiesCleared() {
+    if (gameMode === 'clash') { onClashRoundEnd(true); return; }
+    if (gameMode === 'zombie' || wave < 3) {
+      glooLeft = Math.min(8, glooLeft + 2); medLeft = Math.min(6, medLeft + 1); nadeLeft = Math.min(5, nadeLeft + 1);
+      setTimeout(() => { if (playing) spawnWave(wave + 1); }, 900);
+    } else {
+      endMatch(true);
+    }
+  }
+
   function startMatch() {
     SFX.ensure(); clearEntities();
     playerPos.set(0, 48, 22); playerVy = 0; onGround = false; yaw = 0; pitch = -0.35;
@@ -945,13 +1054,28 @@
     matchStartTime = performance.now(); playing = true;
     selectWeapon('ak47'); setScoped(false);
     startOverlay.style.display = 'none'; endOverlay.style.display = 'none';
+    if ($('btn-tpp')) { $('btn-tpp').textContent = tppMode ? 'FPP' : 'TPP'; $('btn-tpp').classList.toggle('tpp-on', tppMode); }
     hud.style.display = 'block'; touchLayer.style.display = 'block'; crosshair.style.display = 'block';
     $('med-progress-wrap').style.opacity = '0';
-    spawnWave(1); updateHud(); showToast('PARACHUTE DROP! LANDING ZONE CHUNO');
+    if (gameMode === 'clash') {
+      csRound = 1; csYouWins = 0; csEnemyWins = 0; csCash = 500; maxHp = 100;
+      startClashRound();
+    } else {
+      csExtraBots.forEach((b) => { b.group.visible = false; });
+      if ($('cs-score-bar')) $('cs-score-bar').style.display = 'none';
+      spawnWave(1); updateHud(); showToast('PARACHUTE DROP! LANDING ZONE CHUNO');
+    }
   }
 
   function endMatch(win) {
-    playing = false; isFiring = false; setScoped(false);
+    if (!win && gameMode === 'clash' && csEnemyWins < 3 && playing) {
+      onClashRoundEnd(false);
+      return;
+    }
+    playing = false; isFiring = false; setScoped(false); csShopOpen = false;
+    if ($('cs-shop-modal')) $('cs-shop-modal').style.display = 'none';
+    if ($('cs-score-bar')) $('cs-score-bar').style.display = 'none';
+    csExtraBots.forEach((b) => { b.group.visible = false; });
     alokRing.visible = false; $('alok-vignette').style.opacity = '0'; playerHero.group.visible = false; squadBot.group.visible = false; playerChute.visible = false; $('alt-badge').style.display = 'none'; parachuting = false; emoteTimer = 0;
     const elapsed = Math.max(1, Math.round((performance.now() - matchStartTime) / 1000));
     hud.style.display = 'none'; touchLayer.style.display = 'none'; crosshair.style.display = 'none';
@@ -1093,7 +1217,7 @@
     mapData.fireGeo.attributes.position.needsUpdate = true;
     fireLight.intensity = 2.9 + Math.sin(now * 0.011) * 0.55;
 
-    if (!playing) {
+    if (!playing || csShopOpen) {
       const a = now * 0.00024;
       camera.fov = 72; camera.updateProjectionMatrix();
       camera.position.set(Math.sin(a) * 26, 10.5, Math.cos(a) * 26 - 4);
@@ -1172,10 +1296,7 @@
               scene.remove(e.group); enemies.splice(i, 1);
               showToast('ROADKILL! +35 COINS');
               if (enemies.length === 0) {
-                if (gameMode === 'zombie' || wave < 3) {
-                  glooLeft = Math.min(8, glooLeft + 2); medLeft = Math.min(6, medLeft + 1); nadeLeft = Math.min(5, nadeLeft + 1);
-                  setTimeout(() => { if (playing) spawnWave(wave + 1); }, 900);
-                } else { endMatch(true); }
+                onAllEnemiesCleared();
               }
               updateHud();
             }
@@ -1199,7 +1320,13 @@
       $('btn-drive').style.display = dj < 5.5 ? 'flex' : 'none';
     }
 
-    const curGroundY = mapData.customMapLoaded ? mapData.getGroundY(playerPos.x, playerPos.z, playerPos.y + 2.2, 24) : 0;
+    if (mapData.customMapLoaded) {
+      _pGroundTick++;
+      if (_pGroundTick % 3 === 1 || parachuting) {
+        _cachedGroundY = mapData.getGroundY(playerPos.x, playerPos.z, playerPos.y + 2.2, 24);
+      }
+    } else { _cachedGroundY = 0; }
+    const curGroundY = _cachedGroundY;
     if (parachuting) {
       playerPos.y -= 14.5 * dt;
       $('alt-val').textContent = Math.max(0, Math.round(playerPos.y - (curGroundY + 1.72))) + 'm';
@@ -1302,13 +1429,14 @@
     camera.rotation.y = yaw;
     camera.rotation.x = pitch + recoilKick * 0.75;
     if ((tppMode || inJeep || parachuting || emoteTimer > 0) && !scoped) {
-      playerHero.group.position.set(playerPos.x, playerPos.y - 1.72, playerPos.z);
+      playerHero.group.position.set(playerPos.x, playerPos.y - (crouching ? 1.08 : 1.72), playerPos.z);
       playerHero.group.rotation.y = yaw;
       if (emoteTimer > 0) {
         emoteTimer = Math.max(0, emoteTimer - dt);
         if (playerHero.kellyLoaded && playerHero.mixer && playerHero.danceAction) {
           // Face Kelly toward TPP camera so player sees her real Free Fire dance moves!
           playerHero.group.rotation.y = yaw + Math.PI;
+          playerHero.danceAction.setEffectiveWeight(1);
           playerHero.danceAction.paused = false;
           playerHero.mixer.update(dt);
         } else {
@@ -1320,7 +1448,7 @@
           playerHero.limbs.legR.rotation.x = -Math.sin(now * 0.016) * 0.45;
         }
         if (emoteTimer <= 0) {
-          if (playerHero.danceAction) playerHero.danceAction.paused = true;
+          if (playerHero.danceAction) { playerHero.danceAction.setEffectiveWeight(0); playerHero.danceAction.paused = true; }
           playerHero.limbs.armL.rotation.z = 0; playerHero.limbs.armR.rotation.z = 0;
           $('btn-emote').classList.remove('dancing');
         }
@@ -1464,6 +1592,56 @@
           }
         }
       }
+    }
+
+    // Extra 2 AI Teammates for Clash Squad 4v4
+    if (gameMode === 'clash') {
+      csExtraBots.forEach((bot, idx) => {
+        if (!bot.group.visible) return;
+        bot.marker.rotation.y += dt * 2.4;
+        const side = idx === 0 ? 4.5 : -6.5;
+        const tx = playerPos.x + rightX * side - fwdX * 2.5;
+        const tz = playerPos.z + rightZ * side - fwdZ * 2.5;
+        const dx = tx - bot.group.position.x, dz = tz - bot.group.position.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 2.2) {
+          bot.group.position.x += (dx / d) * 10.5 * dt;
+          bot.group.position.z += (dz / d) * 10.5 * dt;
+          bot.walkPhase += dt * 16;
+          const sw = Math.sin(bot.walkPhase) * 0.5;
+          bot.limbs.legL.rotation.x = sw; bot.limbs.legR.rotation.x = -sw;
+        }
+        if (mapData.customMapLoaded) {
+          bot._gTick = (bot._gTick || 0) + 1;
+          if (bot._gTick % 8 === 1) bot._targetGY = mapData.getGroundY(bot.group.position.x, bot.group.position.z, bot.group.position.y + 4.5, 18);
+          bot.group.position.y += ((bot._targetGY || 0) - bot.group.position.y) * Math.min(1, dt * 10);
+        }
+        let near = null, best = 38;
+        enemies.forEach((e) => {
+          const ed = Math.hypot(e.group.position.x - bot.group.position.x, e.group.position.z - bot.group.position.z);
+          if (ed < best) { best = ed; near = e; }
+        });
+        if (near) {
+          bot.group.lookAt(near.group.position.x, bot.group.position.y, near.group.position.z);
+          bot.shootTimer -= dt;
+          if (bot.shootTimer <= 0) {
+            bot.shootTimer = 0.85 + Math.random() * 0.35;
+            const from = bot.group.position.clone().add(new THREE.Vector3(0, 1.4, 0));
+            const to = near.group.position.clone().add(new THREE.Vector3(0, 1.3, 0));
+            spawnTracer(from, to, 0x38bdf8);
+            near.hp -= 18; totalDamage += 18; near.hitFlash = 0.1; drawEnemyHp(near);
+            if (near.hp <= 0) {
+              kills++; addCoins(20); csCash += 200; SFX.kill();
+              pushKillFeed(`ALLY ${idx + 2}`, 'ENEMY', 'AR', false);
+              spawnLootBox(near.group.position.x, near.group.position.z);
+              spawnShards(to, 0x38bdf8); scene.remove(near.group);
+              enemies = enemies.filter((x) => x !== near);
+              if (enemies.length === 0) onAllEnemiesCleared();
+              updateHud();
+            }
+          }
+        }
+      });
     }
 
     // Boss special glowing Fireball attack
