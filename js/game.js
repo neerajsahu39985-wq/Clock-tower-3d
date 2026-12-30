@@ -88,12 +88,49 @@
   const gunScope = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.24, 10), gunMatDark);
   gunScope.rotation.x = Math.PI / 2; gunScope.position.set(0, 0.115, -0.08);
   gunScope.visible = false;
-  gunGroup.add(gunHandguard, gunRail, gunGrip, gunSuppressor);
+  const procGunGroup = new THREE.Group();
+  procGunGroup.add(gunBody, gunBarrel, gunMag, gunScope, gunHandguard, gunRail, gunGrip, gunSuppressor);
+  gunGroup.add(procGunGroup);
+  const ak47DragonGroup = new THREE.Group();
+  ak47DragonGroup.visible = false;
+  gunGroup.add(ak47DragonGroup);
+  let ak47DragonLoaded = false;
+
+  function syncGunModel() {
+    const useDragon = (curWpnKey === 'ak47' && ak47DragonLoaded);
+    ak47DragonGroup.visible = useDragon;
+    procGunGroup.visible = !useDragon;
+  }
+
+  if (THREE.GLTFLoader) {
+    new THREE.GLTFLoader().load('models/ak47_dragon.glb', (gltf) => {
+      const m = gltf.scene;
+      const b = new THREE.Box3().setFromObject(m);
+      const sz = new THREE.Vector3(); const ctr = new THREE.Vector3();
+      b.getSize(sz); b.getCenter(ctr);
+      const s = 0.88 / Math.max(0.05, sz.x, sz.z);
+      m.scale.setScalar(s);
+      m.position.set(-ctr.x * s, -ctr.y * s, -ctr.z * s);
+      const wrap = new THREE.Group();
+      wrap.add(m);
+      // Point +X dragon barrel straight forward (-Z) in FPP view
+      wrap.rotation.y = Math.PI / 2;
+      wrap.position.set(0.02, -0.02, -0.06);
+      ak47DragonGroup.add(wrap);
+      const dragonGlow = new THREE.PointLight(0x38bdf8, 0.7, 2.5);
+      dragonGlow.position.set(0, 0.05, -0.35);
+      ak47DragonGroup.add(dragonGlow);
+      ak47DragonLoaded = true;
+      syncGunModel();
+      console.log('[3D Gun Skin Loaded] models/ak47_dragon.glb');
+    }, undefined, () => {});
+  }
+
   const muzzleFlash = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffde59, transparent: true, opacity: 0 }));
   muzzleFlash.position.set(0, 0.025, -0.56);
   const muzzleLight = new THREE.PointLight(0xffca40, 0, 10);
   muzzleLight.position.set(0, 0.025, -0.6);
-  gunGroup.add(gunBody, gunBarrel, gunMag, gunScope, muzzleFlash, muzzleLight);
+  gunGroup.add(muzzleFlash, muzzleLight);
   gunGroup.position.set(0.28, -0.26, -0.45);
   camera.add(gunGroup);
 
@@ -405,6 +442,7 @@
     if (playerHero.gunAccent) playerHero.gunAccent.material.color.setHex(col);
     gunBarrel.scale.z = w.barrelLen / 0.36;
     gunScope.visible = (key === 'awm');
+    syncGunModel();
     $('ammo-lbl').textContent = `${w.name} • ${ammoMap[key]}/${w.magSize}`;
     $('scope-tag').textContent = w.scopeTag;
     document.querySelectorAll('.wpn-btn').forEach((b) => {
@@ -1090,10 +1128,10 @@
     if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
     const mag = Math.hypot(mx, mz); if (mag > 1) { mx /= mag; mz /= mag; }
 
-    const isSprinting = !scoped && !crouching && mag > 0.78 && !inJeep;
-    const baseSpd = alokActive > 0 ? 22.5 : (parachuting ? 18.0 : (isSprinting ? 18.5 : 15.5));
-    const spd = scoped ? baseSpd * 0.55 : (crouching ? baseSpd * 0.68 : baseSpd);
-    const targetFov = scoped ? WEAPONS[curWpnKey].zoomFov : (inJeep ? 79 : (isSprinting ? 78 : 72));
+    const isSprinting = !scoped && !crouching && mag > 0.82 && !inJeep;
+    const baseSpd = alokActive > 0 ? 15.2 : (parachuting ? 14.0 : (isSprinting ? 12.8 : 10.8));
+    const spd = scoped ? baseSpd * 0.58 : (crouching ? baseSpd * 0.68 : baseSpd);
+    const targetFov = scoped ? WEAPONS[curWpnKey].zoomFov : (inJeep ? 77 : (isSprinting ? 75 : 72));
     if (Math.abs(camera.fov - targetFov) > 0.1) {
       camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10);
       camera.updateProjectionMatrix();
@@ -1101,10 +1139,10 @@
     const fwdX = -Math.sin(yaw), fwdZ = -Math.cos(yaw), rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
 
     if (inJeep) {
-      const accel = -mz * 34;
+      const accel = -mz * 28;
       jeep.speed += accel * dt;
-      jeep.speed *= (1 - dt * 1.5);
-      jeep.speed = Math.max(-14, Math.min(32, jeep.speed));
+      jeep.speed *= (1 - dt * 1.7);
+      jeep.speed = Math.max(-12, Math.min(26, jeep.speed));
       if (Math.abs(jeep.speed) > 0.6) {
         jeep.heading -= mx * 2.4 * dt * (jeep.speed >= 0 ? 1 : -1);
       }
@@ -1268,26 +1306,42 @@
       playerHero.group.rotation.y = yaw;
       if (emoteTimer > 0) {
         emoteTimer = Math.max(0, emoteTimer - dt);
-        playerHero.group.rotation.y = yaw + now * 0.006;
-        playerHero.group.position.y = (playerPos.y - 1.72) + Math.abs(Math.sin(now * 0.012)) * 0.38;
-        playerHero.limbs.armL.rotation.z = -2.4 + Math.sin(now * 0.02) * 0.35;
-        playerHero.limbs.armR.rotation.z = 2.4 - Math.sin(now * 0.02) * 0.35;
-        playerHero.limbs.legL.rotation.x = Math.sin(now * 0.016) * 0.45;
-        playerHero.limbs.legR.rotation.x = -Math.sin(now * 0.016) * 0.45;
+        if (playerHero.kellyLoaded && playerHero.mixer && playerHero.danceAction) {
+          // Face Kelly toward TPP camera so player sees her real Free Fire dance moves!
+          playerHero.group.rotation.y = yaw + Math.PI;
+          playerHero.danceAction.paused = false;
+          playerHero.mixer.update(dt);
+        } else {
+          playerHero.group.rotation.y = yaw + now * 0.006;
+          playerHero.group.position.y = (playerPos.y - 1.72) + Math.abs(Math.sin(now * 0.012)) * 0.38;
+          playerHero.limbs.armL.rotation.z = -2.4 + Math.sin(now * 0.02) * 0.35;
+          playerHero.limbs.armR.rotation.z = 2.4 - Math.sin(now * 0.02) * 0.35;
+          playerHero.limbs.legL.rotation.x = Math.sin(now * 0.016) * 0.45;
+          playerHero.limbs.legR.rotation.x = -Math.sin(now * 0.016) * 0.45;
+        }
         if (emoteTimer <= 0) {
+          if (playerHero.danceAction) playerHero.danceAction.paused = true;
           playerHero.limbs.armL.rotation.z = 0; playerHero.limbs.armR.rotation.z = 0;
           $('btn-emote').classList.remove('dancing');
         }
       } else if (mag > 0.1) {
-        heroWalkPhase += dt * spd * 1.45;
-        const hs = Math.sin(heroWalkPhase) * 0.58;
-        playerHero.limbs.legL.rotation.x = hs;
-        playerHero.limbs.legR.rotation.x = -hs;
-        playerHero.limbs.armL.rotation.x = -hs * 0.65;
+        heroWalkPhase += dt * spd * 1.15;
+        if (playerHero.kellyLoaded && playerHero.rig) {
+          window.ModelLoader.updateProceduralRig(playerHero.rig, heroWalkPhase, false);
+        } else {
+          const hs = Math.sin(heroWalkPhase) * 0.58;
+          playerHero.limbs.legL.rotation.x = hs;
+          playerHero.limbs.legR.rotation.x = -hs;
+          playerHero.limbs.armL.rotation.x = -hs * 0.65;
+        }
       } else {
-        playerHero.limbs.legL.rotation.x *= 0.8;
-        playerHero.limbs.legR.rotation.x *= 0.8;
-        playerHero.limbs.armL.rotation.x *= 0.8;
+        if (playerHero.kellyLoaded && playerHero.rig) {
+          window.ModelLoader.updateProceduralIdle(playerHero.rig, now * 0.001);
+        } else {
+          playerHero.limbs.legL.rotation.x *= 0.8;
+          playerHero.limbs.legR.rotation.x *= 0.8;
+          playerHero.limbs.armL.rotation.x *= 0.8;
+        }
       }
       const camBack = inJeep ? 7.6 : (parachuting ? 6.4 : 3.8), camRight = (inJeep || parachuting || emoteTimer > 0) ? 0.0 : 0.68;
       const cx = playerPos.x - fwdX * camBack + rightX * camRight;
@@ -1365,7 +1419,7 @@
       const dtDist = toT.length();
       if (dtDist > 1.8) {
         toT.normalize();
-        const bSpd = 14.5;
+        const bSpd = 11.5;
         squadBot.group.position.x += toT.x * bSpd * dt;
         squadBot.group.position.z += toT.z * bSpd * dt;
         squadBot.walkPhase += dt * bSpd * 1.6;

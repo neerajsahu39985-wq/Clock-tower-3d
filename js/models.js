@@ -98,6 +98,21 @@
       }
     },
 
+    updateProceduralIdle(rig, nowSec) {
+      if (!rig) return;
+      const br = Math.sin(nowSec * 2.2) * 0.03;
+      setBoneDelta(rig.leftUpLeg, 0.04, 0, -0.05);
+      setBoneDelta(rig.rightUpLeg, -0.04, 0, 0.05);
+      setBoneDelta(rig.leftLeg, -0.08, 0, 0);
+      setBoneDelta(rig.rightLeg, -0.08, 0, 0);
+      setBoneDelta(rig.leftArm, 0.45, 0, -0.65);
+      setBoneDelta(rig.leftForeArm, 0, 0, -0.75);
+      setBoneDelta(rig.rightArm, 0.48, 0, 0.65);
+      setBoneDelta(rig.rightForeArm, 0, 0, 0.78);
+      setBoneDelta(rig.spine, 0.05 + br, 0, 0);
+      if (rig.hips) rig.hips.node.position.y = rig.hips.basePos.y;
+    },
+
     buildEnemyVisual(isBoss, isZombie = false) {
       const sc = isBoss ? 1.32 : 1.0;
       const g = new THREE.Group();
@@ -300,8 +315,81 @@
       hpL.rotation.z = Math.PI / 2; hpL.position.set(-0.23, 1.8, 0); g.add(hpL);
       const hpR = hpL.clone(); hpR.position.x = 0.23; g.add(hpR);
 
+      // Wrap procedural fallback meshes so real 3D Kelly GLB replaces them seamlessly
+      const fallbackGroup = new THREE.Group();
+      while (g.children.length > 0) fallbackGroup.add(g.children[0]);
+      g.add(fallbackGroup);
+
+      const heroObj = {
+        group: g, fallbackGroup, limbs: { legL, legR, armL, armR },
+        gunAccent: heroGunAccent, jacketMat, goldMat, glowMat,
+        kellyLoaded: false, kellyModel: null, rig: null, mixer: null, danceAction: null
+      };
+
+      // Load real 3D Kelly character (models/kelly.glb) + attach AK-47 Evil Dragon in her right hand
+      if (THREE.GLTFLoader) {
+        const loader = new THREE.GLTFLoader();
+        loader.load(
+          'models/kelly.glb',
+          (gltf) => {
+            const model = gltf.scene;
+            const box = new THREE.Box3().setFromObject(model);
+            const h = Math.max(0.1, box.max.y - box.min.y);
+            const norm = 1.88 / h;
+            model.scale.setScalar(norm);
+            model.position.y = -box.min.y * norm;
+            // Face forward (-Z) away from TPP camera
+            model.rotation.y = Math.PI;
+            model.traverse((obj) => {
+              if (obj.isSkinnedMesh || obj.isMesh) {
+                obj.frustumCulled = false;
+                obj.castShadow = true;
+                obj.receiveShadow = true;
+              }
+            });
+
+            // Capture Mixamo bind pose BEFORE animation mixer plays so running/idle stays clean
+            const rig = findBones(model);
+            heroObj.rig = rig;
+            heroObj.kellyModel = model;
+
+            if (gltf.animations && gltf.animations.length > 0 && gltf.animations[0].duration > 0.1) {
+              const mixer = new THREE.AnimationMixer(model);
+              const act = mixer.clipAction(gltf.animations[0]);
+              act.play();
+              act.paused = true;
+              heroObj.mixer = mixer;
+              heroObj.danceAction = act;
+            }
+
+            // Attach real 3D AK-47 Evil Dragon to Kelly's right hand
+            if (rig.rightHand && rig.rightHand.node) {
+              const akLoader = new THREE.GLTFLoader();
+              akLoader.load('models/ak47_dragon.glb', (akGltf) => {
+                const ak = akGltf.scene;
+                const ab = new THREE.Box3().setFromObject(ak);
+                const asz = new THREE.Vector3(); ab.getSize(asz);
+                const aScale = (0.76 / Math.max(0.05, asz.x, asz.z)) / norm;
+                ak.scale.setScalar(aScale);
+                ak.rotation.set(0, -Math.PI / 2, 0);
+                ak.position.set(0, 0.04 / norm, 0.14 / norm);
+                rig.rightHand.node.add(ak);
+              }, undefined, () => {});
+            }
+
+            window.ModelLoader.updateProceduralIdle(rig, 0);
+            fallbackGroup.visible = false;
+            g.add(model);
+            heroObj.kellyLoaded = true;
+            console.log('[Real 3D Hero Loaded] models/kelly.glb');
+          },
+          undefined,
+          () => { /* Keep procedural hero fallback if kelly.glb missing */ }
+        );
+      }
+
       g.visible = false;
-      return { group: g, limbs: { legL, legR, armL, armR }, gunAccent: heroGunAccent, jacketMat, goldMat, glowMat };
+      return heroObj;
     },
 
     buildTeammateBot() {
