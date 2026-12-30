@@ -32,7 +32,7 @@
   scene.add(camera);
 
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 0.88));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.15));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -205,26 +205,39 @@
   let _pGroundTick = 0, _cachedGroundY = 0;
   const csExtraBots = [window.ModelLoader.buildTeammateBot(), window.ModelLoader.buildTeammateBot()];
   csExtraBots.forEach((b) => { b.group.visible = false; b.shootTimer = 1.0; b.walkPhase = 0; scene.add(b.group); });
+  const PLAYER_NAME = 'NEERAJ';
   const ALLY_NAMES = ['ALOK', 'HAYATO', 'MAXIM'];
+  const ENEMY_NAMES = ['RAISTAR', 'WHITE444', 'VINCENZO', 'AJJUBHAI'];
+  let paused = false, playerKnocked = false, playerBleedTimer = 0, playerReviveProg = 0;
   const allies = [squadBot, csExtraBots[0], csExtraBots[1]];
+  function drawNameplate(canvas, texObj, name, hpVal, maxVal, isAlly, isKnocked, isBoss) {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 160, 42);
+    ctx.fillStyle = 'rgba(6,10,20,0.72)';
+    ctx.fillRect(10, 2, 140, 22);
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isKnocked ? '#fb923c' : (isAlly ? '#7dd3fc' : (isBoss ? '#ffd43b' : '#ff6b6b'));
+    ctx.fillText(isKnocked ? (name + ' [DOWN]') : name, 80, 18);
+    ctx.fillStyle = 'rgba(0,0,0,0.82)';
+    ctx.fillRect(16, 27, 128, 11);
+    const pct = Math.max(0, Math.min(1, hpVal / Math.max(1, maxVal)));
+    ctx.fillStyle = isKnocked ? '#f97316' : (isAlly ? '#38bdf8' : (isBoss ? '#ffbb22' : '#ff2e3d'));
+    ctx.fillRect(18, 29, 124 * pct, 7);
+    texObj.needsUpdate = true;
+  }
   function drawAllyHp(bot) {
     if (!bot.hpC) return;
-    const ctx = bot.hpC.getContext('2d');
-    ctx.clearRect(0, 0, 64, 10);
-    ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(0, 0, 64, 10);
-    const pct = Math.max(0, bot.hp / bot.maxHp);
-    ctx.fillStyle = bot.knocked ? '#f97316' : '#38bdf8';
-    ctx.fillRect(2, 2, 60 * pct, 6);
-    bot.hpTex.needsUpdate = true;
+    drawNameplate(bot.hpC, bot.hpTex, bot.name || 'ALLY', bot.hp, bot.maxHp, true, bot.knocked, false);
   }
   allies.forEach((bot, idx) => {
     bot.name = ALLY_NAMES[idx];
     bot.hp = 100; bot.maxHp = 100; bot.knocked = false; bot.reviveProg = 0;
-    const hpC = document.createElement('canvas'); hpC.width = 64; hpC.height = 10;
+    const hpC = document.createElement('canvas'); hpC.width = 160; hpC.height = 42;
     const hpTex = new THREE.CanvasTexture(hpC);
-    const hpSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: hpTex, depthTest: false }));
-    hpSprite.scale.set(1.25, 0.2, 1);
-    hpSprite.position.y = 2.65;
+    const hpSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: hpTex, depthTest: true, transparent: true }));
+    hpSprite.scale.set(1.45, 0.38, 1);
+    hpSprite.position.y = 2.55;
     bot.group.add(hpSprite);
     bot.hpC = hpC; bot.hpTex = hpTex; bot.hpSprite = hpSprite;
     drawAllyHp(bot);
@@ -235,7 +248,7 @@
   let fireCooldown = 0, isFiring = false, recoilKick = 0;
   let wave = 1, kills = 0, headshots = 0, totalDamage = 0, matchStartTime = 0;
   let zoneRadius = 60, zoneTarget = 58, zoneDmgTimer = 0;
-  let inJeep = false, bossFireballs = [], weatherMode = 'night', gameMode = 'clash', csFirstBlood = false, csRoundKills = 0, helmetShield = 0;
+  let inJeep = false, bossFireballs = [], weatherMode = 'day', gameMode = 'clash', csFirstBlood = false, csRoundKills = 0, helmetShield = 0;
   let parachuting = false, emoteTimer = 0, crouching = false;
   let ammoMap = { ak47: 30, mp40: 32, awm: 5, m1887: 2 };
   let reloadTimer = 0, reloadDur = 1.4;
@@ -365,10 +378,10 @@
     weatherMode = mode;
     document.querySelectorAll('.wx-btn').forEach((b) => b.classList.toggle('active', b.dataset.wx === mode));
     if (mode === 'day') {
-      scene.background.setHex(0x60a5fa);
-      scene.fog.color.setHex(0x93c5fd); scene.fog.density = 0.0065;
-      hemiLight.color.setHex(0xffffff); hemiLight.groundColor.setHex(0x475569); hemiLight.intensity = 1.25;
-      moonDir.color.setHex(0xfffbeb); moonDir.intensity = 1.15;
+      scene.background.setHex(0x7cc4fa);
+      scene.fog.color.setHex(0xbfe0ff); scene.fog.density = 0.0042;
+      hemiLight.color.setHex(0xffffff); hemiLight.groundColor.setHex(0x64748b); hemiLight.intensity = 1.38;
+      moonDir.color.setHex(0xfff9e6); moonDir.intensity = 1.25;
       if (mapData.rainPoints) mapData.rainPoints.visible = false;
       if (mapData.skyMat) mapData.skyMat.map = tex.skyDay;
     } else if (mode === 'sunset') {
@@ -483,19 +496,21 @@
   }
   function handleEnemyHitFinish(e, isHs, isPlayer, killerName, wpnName) {
     const standingOthers = enemies.filter((x) => x !== e && !x.knocked).length;
+    const eName = e.name || 'ENEMY';
     if (!e.knocked && standingOthers > 0) {
       e.knocked = true;
+      e.bleedTimer = 14.0;
       e.hp = 55; e.maxHp = 55;
       e.group.scale.y *= 0.62;
       drawEnemyHp(e);
       SFX.knock();
-      pushKillFeed(killerName, 'KNOCKED ENEMY', wpnName, isHs);
-      if (isPlayer) showToast('KNOCKED! FINISH HIM!');
+      pushKillFeed(killerName, `${eName} [KNOCKED]`, wpnName, isHs);
+      if (isPlayer) showToast(`KNOCKED ${eName}! FINISH HIM!`);
       return;
     }
     kills++; addCoins(isHs ? 40 : 25); addRP(isHs ? 15 : 10);
     SFX.kill();
-    pushKillFeed(killerName, 'ENEMY', wpnName, isHs);
+    pushKillFeed(killerName, eName, wpnName, isHs);
     if (isPlayer) {
       registerKillStreak(isHs);
       registerCsKillBonus(true);
@@ -667,24 +682,19 @@
   }
 
   function drawEnemyHp(e) {
-    const ctx = e.hpC.getContext('2d');
-    ctx.clearRect(0, 0, 64, 10);
-    ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(0, 0, 64, 10);
-    const pct = Math.max(0, e.hp / e.maxHp);
-    ctx.fillStyle = e.isBoss ? '#ffbb22' : '#ff2e3d';
-    ctx.fillRect(2, 2, 60 * pct, 6);
-    e.hpTex.needsUpdate = true;
+    if (!e.hpC) return;
+    drawNameplate(e.hpC, e.hpTex, e.name || 'ENEMY', e.hp, e.maxHp, false, e.knocked, e.isBoss);
   }
 
-  function spawnEnemy(isBoss = false, isZombie = false) {
+  function spawnEnemy(isBoss = false, isZombie = false, customName = '') {
     const vis = window.ModelLoader.buildEnemyVisual(isBoss, isZombie);
     const g = vis.group;
 
-    const hpC = document.createElement('canvas'); hpC.width = 64; hpC.height = 10;
+    const hpC = document.createElement('canvas'); hpC.width = 160; hpC.height = 42;
     const hpTex = new THREE.CanvasTexture(hpC);
-    const hpSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: hpTex, depthTest: false }));
-    hpSprite.scale.set(1.4 * vis.sc, 0.22 * vis.sc, 1);
-    hpSprite.position.y = 2.45 * vis.sc;
+    const hpSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: hpTex, depthTest: true, transparent: true }));
+    hpSprite.scale.set(1.48 * vis.sc, 0.39 * vis.sc, 1);
+    hpSprite.position.y = 2.48 * vis.sc;
     g.add(hpSprite);
 
     let sx = 0, sz = 0;
@@ -701,7 +711,7 @@
     const eObj = {
       group: g, body: vis.body, head: vis.head, mixer: vis.mixer, rig: vis.rig,
       flashMat: vis.flashMat, limbs: vis.limbs,
-      hpSprite, hpC, hpTex, hp: maxH, maxHp: maxH, isBoss, isZombie,
+      name: customName || ENEMY_NAMES[enemies.length % ENEMY_NAMES.length], hpSprite, hpC, hpTex, hp: maxH, maxHp: maxH, isBoss, isZombie,
       speed: isBoss ? 3.7 : (isZombie ? (4.4 + Math.min(2.6, wave * 0.35)) : (3.0 + wave * 0.45 + Math.random() * 0.6)),
       shootTimer: 1.2 + Math.random() * 1.4,
       strafeDir: Math.random() > 0.5 ? 1 : -1,
@@ -777,9 +787,15 @@
   function throwEnemyGrenade(e, targetPos) {
     SFX.throwNade();
     const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.22, 10, 10),
+      new THREE.SphereGeometry(0.24, 10, 10),
       new THREE.MeshBasicMaterial({ color: 0xff2233 })
     );
+    const dangerRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.6, 1.0, 24),
+      new THREE.MeshBasicMaterial({ color: 0xff2233, transparent: true, opacity: 0.7, side: THREE.DoubleSide })
+    );
+    dangerRing.rotation.x = -Math.PI / 2;
+    scene.add(dangerRing);
     const start = e.group.position.clone().add(new THREE.Vector3(0, 1.5, 0));
     mesh.position.copy(start);
     scene.add(mesh);
@@ -787,7 +803,7 @@
     const dist = Math.min(26, Math.max(4, toT.length()));
     toT.normalize();
     const vel = new THREE.Vector3(toT.x * (dist * 0.65), 7.8, toT.z * (dist * 0.65));
-    enemyGrenades.push({ mesh, vel, fuse: 1.75 });
+    enemyGrenades.push({ mesh, dangerRing, vel, fuse: 1.75 });
     showToast('⚠️ ENEMY GRENADE! DODGE!');
   }
 
@@ -1004,7 +1020,7 @@
         crosshair._bt = setTimeout(() => crosshair.classList.remove('bloom'), 95);
         if (e.hp <= 0) {
           screenShake = Math.max(screenShake, isHs ? 0.22 : 0.13);
-          handleEnemyHitFinish(e, isHs, true, 'YOU', w.name);
+          handleEnemyHitFinish(e, isHs, true, PLAYER_NAME, w.name);
         }
       });
       updateHud();
@@ -1024,6 +1040,44 @@
         else if (m === dz1) pos.z = c.minZ - r; else pos.z = c.maxZ + r;
       }
     }
+    // Solid Gloo Wall push-out so player cannot walk through Gloo Walls!
+    for (let i = 0; i < glooWalls.length; i++) {
+      const g = glooWalls[i];
+      const dx = pos.x - g.pos.x, dz = pos.z - g.pos.z;
+      const dist = Math.hypot(dx, dz);
+      const minD = 1.65;
+      if (dist > 0.001 && dist < minD) {
+        pos.x = g.pos.x + (dx / dist) * minD;
+        pos.z = g.pos.z + (dz / dist) * minD;
+      }
+    }
+  }
+
+  function damagePlayer(rawDmg, sourcePos) {
+    if (!playing || playerKnocked) return;
+    hp -= Math.round(rawDmg * (1 - helmetShield));
+    SFX.hurt();
+    pulseScreen('dmg-vignette', 160);
+    if (sourcePos) showDamageDirection(sourcePos);
+    if (hp <= 0) {
+      const standingAllies = allies.filter((a) => a.group.visible && !a.knocked);
+      if (standingAllies.length > 0) {
+        hp = 0;
+        playerKnocked = true;
+        playerBleedTimer = 12.0;
+        playerReviveProg = 0;
+        isFiring = false;
+        if (scoped) setScoped(false);
+        SFX.knock();
+        pushKillFeed('ENEMY', `${PLAYER_NAME} [KNOCKED]`, 'AR', false);
+        showToast('⚠️ YOU ARE KNOCKED! ALLY REVIVE KARNE AA RAHA HAI!');
+        updateCsScorebar();
+      } else {
+        hp = 0;
+        endMatch(false);
+      }
+    }
+    updateHud();
   }
 
   function updateHud() {
@@ -1104,7 +1158,9 @@
     if (cyberCrate) { scene.remove(cyberCrate); cyberCrate = null; }
     cyberProgress = 0;
     if ($('cyber-bar')) $('cyber-bar').style.display = 'none';
-    enemyGrenades.forEach((eg) => scene.remove(eg.mesh)); enemyGrenades = [];
+    enemyGrenades.forEach((eg) => { scene.remove(eg.mesh); if (eg.dangerRing) scene.remove(eg.dangerRing); }); enemyGrenades = [];
+    playerKnocked = false; playerBleedTimer = 0; playerReviveProg = 0;
+    if ($('knocked-banner')) $('knocked-banner').style.display = 'none';
     if ($('revive-bar')) $('revive-bar').style.display = 'none';
     if ($('reload-bar')) $('reload-bar').style.display = 'none';
     lootBoxes = []; grenades = []; shockwaves = [];
@@ -1219,10 +1275,11 @@
     });
     zoneRadius = 44; zoneTarget = 24;
     wave = csRound;
-    for (let i = 0; i < 4; i++) spawnEnemy(false, false);
+    const enSpawns = [[-16, -18], [-6, -24], [7, -23], [17, -17]];
+    for (let i = 0; i < 4; i++) spawnEnemy(false, false, ENEMY_NAMES[i]);
     enemies.forEach((e, idx) => {
-      const ex = -12 + idx * 8, ez = -18 - (idx % 2) * 5;
-      const egy = mapData.customMapLoaded ? mapData.getGroundY(ex, ez, 25, 45) : 0;
+      const [ex, ez] = enSpawns[idx % enSpawns.length];
+      const egy = mapData.customMapLoaded ? mapData.getGroundY(ex, ez) : 0;
       e.group.position.set(ex, egy, ez);
     });
     // Spawn Glowing Cyber Airdrop in Center of Clock Tower on Round 2+!
@@ -1392,7 +1449,37 @@
   $('btn-crouch').addEventListener('click', (e) => { e.stopPropagation(); SFX.ensure(); toggleCrouch(); });
   $('btn-crouch').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); SFX.ensure(); toggleCrouch(); }, { passive: false });
   $('btn-emote').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); SFX.ensure(); triggerEmote(); }, { passive: false });
-  applyEquippedSkins(); renderShop(); updateRankUI();
+  applyEquippedSkins(); renderShop(); updateRankUI(); setWeather('day');
+  function setPaused(on) {
+    if (!playing) return;
+    paused = !!on;
+    isFiring = false;
+    if ($('pause-modal')) $('pause-modal').style.display = paused ? 'flex' : 'none';
+    touchLayer.style.display = paused ? 'none' : (csShopOpen ? 'none' : 'block');
+  }
+  if ($('btn-pause')) {
+    $('btn-pause').addEventListener('click', (e) => { e.stopPropagation(); SFX.ensure(); setPaused(true); });
+    $('btn-pause').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); SFX.ensure(); setPaused(true); }, { passive: false });
+  }
+  if ($('btn-resume')) {
+    $('btn-resume').addEventListener('click', () => { SFX.ensure(); setPaused(false); });
+    $('btn-resume').addEventListener('touchstart', (e) => { e.preventDefault(); SFX.ensure(); setPaused(false); }, { passive: false });
+  }
+  if ($('btn-exit-lobby')) {
+    const exitToLobby = (e) => {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      paused = false; playing = false; csShopOpen = false; isFiring = false;
+      clearEntities();
+      if ($('pause-modal')) $('pause-modal').style.display = 'none';
+      if ($('cs-shop-modal')) $('cs-shop-modal').style.display = 'none';
+      if ($('cs-score-bar')) $('cs-score-bar').style.display = 'none';
+      hud.style.display = 'none'; touchLayer.style.display = 'none'; crosshair.style.display = 'none';
+      startOverlay.style.display = 'flex';
+      SFX.startLobbyBgm();
+    };
+    $('btn-exit-lobby').addEventListener('click', exitToLobby);
+    $('btn-exit-lobby').addEventListener('touchstart', exitToLobby, { passive: false });
+  }
   $('btn-cam').addEventListener('click', (e) => { e.stopPropagation(); SFX.ensure(); toggleTPP(); });
   $('btn-cam').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); SFX.ensure(); toggleTPP(); }, { passive: false });
 
@@ -1466,9 +1553,38 @@
   ['btn-fire', 'btn-fire-left'].forEach((fid) => {
     const fb = $(fid);
     if (!fb) return;
-    fb.addEventListener('touchstart', (e) => { e.preventDefault(); SFX.ensure(); isFiring = true; fb.classList.add('pressed'); }, { passive: false });
-    fb.addEventListener('touchend', () => { isFiring = false; fb.classList.remove('pressed'); });
-    fb.addEventListener('touchcancel', () => { isFiring = false; fb.classList.remove('pressed'); });
+    let fTouchId = null, fLastX = 0, fLastY = 0;
+    fb.addEventListener('touchstart', (e) => {
+      e.preventDefault(); e.stopPropagation(); SFX.ensure();
+      isFiring = true; fb.classList.add('pressed');
+      if (fTouchId === null && e.changedTouches.length > 0) {
+        const t = e.changedTouches[0];
+        fTouchId = t.identifier; fLastX = t.clientX; fLastY = t.clientY;
+      }
+    }, { passive: false });
+    fb.addEventListener('touchmove', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (!playing || paused || fTouchId === null) return;
+      const sm = saveData.sens || 1.05;
+      const sens = (scoped ? 0.0022 : 0.0056) * sm;
+      for (const t of e.changedTouches) {
+        if (t.identifier === fTouchId) {
+          const dx = t.clientX - fLastX, dy = t.clientY - fLastY;
+          fLastX = t.clientX; fLastY = t.clientY;
+          yaw -= dx * sens;
+          pitch = Math.max(-0.82, Math.min(0.85, pitch - dy * sens * 0.9));
+          if (dy < -1.2) aimDragUp = Math.min(0.42, aimDragUp + (-dy) * 0.016);
+          break;
+        }
+      }
+    }, { passive: false });
+    const endFireTouch = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === fTouchId) { fTouchId = null; isFiring = false; fb.classList.remove('pressed'); break; }
+      }
+    };
+    fb.addEventListener('touchend', endFireTouch);
+    fb.addEventListener('touchcancel', endFireTouch);
     fb.addEventListener('mousedown', (e) => { e.stopPropagation(); SFX.ensure(); isFiring = true; });
   });
 
@@ -1530,6 +1646,7 @@
     mapData.fireGeo.attributes.position.needsUpdate = true;
     fireLight.intensity = 2.9 + Math.sin(now * 0.011) * 0.55;
 
+    if (paused) { renderer.render(scene, camera); return; }
     if (!playing || csShopOpen) {
       const a = now * 0.00024;
       camera.fov = 72; camera.updateProjectionMatrix();
@@ -1628,7 +1745,7 @@
 
     const isSprinting = !scoped && !crouching && mag > 0.82 && !inJeep;
     const baseSpd = alokActive > 0 ? 15.2 : (parachuting ? 14.0 : (isSprinting ? 12.8 : 10.8));
-    const spd = scoped ? baseSpd * 0.58 : (crouching ? baseSpd * 0.68 : baseSpd);
+    const spd = playerKnocked ? 2.4 : (scoped ? baseSpd * 0.58 : (crouching ? baseSpd * 0.68 : baseSpd));
     const targetFov = scoped ? WEAPONS[curWpnKey].zoomFov : (inJeep ? 77 : (isSprinting ? 75 : 72));
     if (Math.abs(camera.fov - targetFov) > 0.1) {
       camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10);
@@ -1721,7 +1838,19 @@
     $('zone-vignette').style.opacity = outside ? '1' : '0';
     if (outside) {
       zoneDmgTimer += dt;
-      if (zoneDmgTimer > 0.7) { zoneDmgTimer = 0; hp -= 6; pulseScreen('dmg-vignette', 160); updateHud(); if (hp <= 0) endMatch(false); }
+      if (zoneDmgTimer > 0.75) { zoneDmgTimer = 0; damagePlayer(6, null); }
+    }
+    // Player Knockdown Bleed-Out Timer
+    const kb = $('knocked-banner');
+    if (playerKnocked) {
+      playerBleedTimer = Math.max(0, playerBleedTimer - dt);
+      if (kb) {
+        kb.style.display = 'block';
+        if ($('knocked-sec')) $('knocked-sec').textContent = Math.ceil(playerBleedTimer);
+      }
+      if (playerBleedTimer <= 0) { playerKnocked = false; if (kb) kb.style.display = 'none'; endMatch(false); return; }
+    } else if (kb) {
+      kb.style.display = 'none';
     }
 
     if (medTimer > 0) {
@@ -1746,7 +1875,7 @@
       rBar.style.display = 'none';
     }
     fireCooldown = Math.max(0, fireCooldown - dt);
-    if (isFiring && csFreezeTimer <= 0) fireGun();
+    if (isFiring && csFreezeTimer <= 0 && !playerKnocked) fireGun();
     recoilKick = Math.max(0, recoilKick - dt * 0.28);
     muzzleFlash.material.opacity = Math.max(0, muzzleFlash.material.opacity - dt * 16);
     muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 45);
@@ -1924,9 +2053,17 @@
       if (c.life <= 0) { scene.remove(c.group); fallingCorpses.splice(i, 1); }
     }
 
-    for (const e of enemies) {
+    for (let ei = enemies.length - 1; ei >= 0; ei--) {
+      const e = enemies[ei];
+      if (e.hpSprite) e.hpSprite.visible = e.group.position.distanceTo(camera.position) > 2.6;
+      if (Math.hypot(e.group.position.x, e.group.position.z) > zoneRadius) {
+        e.hp -= 5 * dt; drawEnemyHp(e);
+        if (e.hp <= 0) { handleEnemyHitFinish(e, false, false, 'SAFE ZONE', 'ZONE'); continue; }
+      }
       if (e.knocked) {
         e.group.rotation.x = 0.25;
+        e.bleedTimer = (e.bleedTimer === undefined ? 14 : e.bleedTimer - dt);
+        if (e.bleedTimer <= 0) { handleEnemyHitFinish(e, false, false, 'BLEED OUT', 'ZONE'); }
         continue;
       }
       if (csFreezeTimer > 0) continue;
@@ -2052,10 +2189,37 @@
       }
       if (csFreezeTimer > 0) return;
 
-      const offsets = [[-3.5, 1.5], [4.2, 2.2], [-6.2, 2.5]];
-      const [sideO, backO] = offsets[idx];
-      const tx = playerPos.x + rightX * sideO - fwdX * backO;
-      const tz = playerPos.z + rightZ * sideO - fwdZ * backO;
+      if (bot.hpSprite) bot.hpSprite.visible = bot.group.position.distanceTo(camera.position) > 2.8;
+      if (Math.hypot(bot.group.position.x, bot.group.position.z) > zoneRadius) {
+        bot.hp = Math.max(1, bot.hp - 4 * dt); drawAllyHp(bot);
+      }
+      // If player is knocked, standing allies rush to revive player!
+      let tx, tz;
+      if (playerKnocked) {
+        tx = playerPos.x; tz = playerPos.z;
+        const dToP = Math.hypot(playerPos.x - bot.group.position.x, playerPos.z - bot.group.position.z);
+        if (dToP < 3.2) {
+          playerReviveProg = Math.min(1, playerReviveProg + dt / 2.2);
+          if ($('revive-bar')) {
+            $('revive-bar').style.display = 'block';
+            if ($('revive-lbl')) $('revive-lbl').textContent = `➕ ${bot.name} REVIVING YOU...`;
+            if ($('revive-fill')) $('revive-fill').style.width = Math.round(playerReviveProg * 100) + '%';
+          }
+          if (playerReviveProg >= 1) {
+            playerKnocked = false; hp = Math.min(maxHp, 80); playerReviveProg = 0;
+            if ($('knocked-banner')) $('knocked-banner').style.display = 'none';
+            if ($('revive-bar')) $('revive-bar').style.display = 'none';
+            SFX.revive(); announce('Revived!');
+            showToast(`➕ ${bot.name} REVIVED YOU! (+80 HP)`);
+            updateHud(); updateCsScorebar();
+          }
+        }
+      } else {
+        const offsets = [[-5.2, -1.8], [5.8, -1.2], [-8.0, 0.8]];
+        const [sideO, backO] = offsets[idx];
+        tx = playerPos.x + rightX * sideO - fwdX * backO;
+        tz = playerPos.z + rightZ * sideO - fwdZ * backO;
+      }
       const dx = tx - bot.group.position.x, dz = tz - bot.group.position.z;
       const d = Math.hypot(dx, dz);
       if (d > 2.0) {
@@ -2128,24 +2292,34 @@
       const eg = enemyGrenades[i];
       eg.fuse -= dt;
       eg.vel.y -= 24 * dt;
-      eg.mesh.position.addScaledVector(eg.vel, dt);
+      const nEx = eg.mesh.position.x + eg.vel.x * dt;
+      const nEz = eg.mesh.position.z + eg.vel.z * dt;
+      if (mapData.customMapLoaded && mapData.hitsWall(eg.mesh.position.x, eg.mesh.position.y, eg.mesh.position.z, eg.vel.x * dt, eg.vel.z * dt, 0.55)) {
+        eg.vel.x *= -0.45; eg.vel.z *= -0.45;
+      } else {
+        eg.mesh.position.x = nEx; eg.mesh.position.z = nEz;
+      }
+      eg.mesh.position.y += eg.vel.y * dt;
       const gy = mapData.customMapLoaded ? mapData.getGroundY(eg.mesh.position.x, eg.mesh.position.z) : 0;
       if (eg.mesh.position.y < gy + 0.2) {
         eg.mesh.position.y = gy + 0.2;
         eg.vel.y *= -0.4; eg.vel.x *= 0.65; eg.vel.z *= 0.65;
       }
+      if (eg.dangerRing) {
+        eg.dangerRing.position.set(eg.mesh.position.x, gy + 0.12, eg.mesh.position.z);
+        const rp = 1.6 + Math.sin(now * 0.025) * 0.45;
+        eg.dangerRing.scale.set(rp, rp, 1);
+      }
       eg.mesh.scale.setScalar(1 + Math.sin(now * 0.03) * 0.28);
       if (eg.fuse <= 0) {
         const bp = eg.mesh.position.clone();
-        scene.remove(eg.mesh); enemyGrenades.splice(i, 1);
+        scene.remove(eg.mesh); if (eg.dangerRing) scene.remove(eg.dangerRing); enemyGrenades.splice(i, 1);
         SFX.boom();
         spawnShards(bp.clone().add(new THREE.Vector3(0, 0.5, 0)), 0xff2233);
         const dp = Math.hypot(playerPos.x - bp.x, playerPos.z - bp.z);
         if (dp < 6.5) {
-          const dmg = Math.round(32 * (1 - dp / 8) * (1 - helmetShield));
-          hp -= dmg; screenShake = Math.max(screenShake, 0.35);
-          SFX.hurt(); pulseScreen('dmg-vignette', 220); updateHud();
-          if (hp <= 0) endMatch(false);
+          screenShake = Math.max(screenShake, 0.35);
+          damagePlayer(Math.round(32 * (1 - dp / 8)), bp);
         }
       }
     }
@@ -2231,8 +2405,7 @@
         }
       }
       if (!hit && b.mesh.position.distanceTo(playerPos) < 0.85) {
-        hp -= Math.round(b.dmg * (1 - helmetShield)); SFX.hurt(); pulseScreen('dmg-vignette', 160); showDamageDirection(b.origin); updateHud(); hit = true;
-        if (hp <= 0) endMatch(false);
+        damagePlayer(b.dmg, b.origin); hit = true;
       }
       if (hit || b.life <= 0) { scene.remove(b.mesh); enemyBullets.splice(i, 1); }
     }
@@ -2267,12 +2440,16 @@
       const gr = grenades[i];
       gr.fuse -= dt;
       gr.vel.y -= 24 * dt;
-      gr.mesh.position.addScaledVector(gr.vel, dt);
-      if (gr.mesh.position.y < 0.2) {
-        gr.mesh.position.y = 0.2;
-        gr.vel.y *= -0.45;
-        gr.vel.x *= 0.72;
-        gr.vel.z *= 0.72;
+      if (mapData.customMapLoaded && mapData.hitsWall(gr.mesh.position.x, gr.mesh.position.y, gr.mesh.position.z, gr.vel.x * dt, gr.vel.z * dt, 0.55)) {
+        gr.vel.x *= -0.45; gr.vel.z *= -0.45;
+      } else {
+        gr.mesh.position.x += gr.vel.x * dt; gr.mesh.position.z += gr.vel.z * dt;
+      }
+      gr.mesh.position.y += gr.vel.y * dt;
+      const gGy = mapData.customMapLoaded ? mapData.getGroundY(gr.mesh.position.x, gr.mesh.position.z) : 0;
+      if (gr.mesh.position.y < gGy + 0.2) {
+        gr.mesh.position.y = gGy + 0.2;
+        gr.vel.y *= -0.45; gr.vel.x *= 0.72; gr.vel.z *= 0.72;
       }
       if (gr.fuse <= 0) {
         const bp = gr.mesh.position.clone();

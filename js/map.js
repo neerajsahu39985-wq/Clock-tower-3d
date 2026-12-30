@@ -282,7 +282,7 @@
           root.traverse((obj) => {
             if (!obj.isMesh) return;
             const ln = (obj.name || '').toLowerCase();
-            if (ln.includes('sphere') || ln.includes('sky')) {
+            if (ln.includes('sphere') || ln.includes('sky') || ln.startsWith('disc_') || (ln.startsWith('plane_') && !ln.includes('mat.4'))) {
               obj.visible = false;
               return;
             }
@@ -332,7 +332,7 @@
           // Register ground meshes for instant lazy 2m-tile caching (ZERO startup freeze!)
           const groundMeshes = mapObj.customMapMeshes.filter((m) => {
             const ln = (m.name || '').toLowerCase();
-            return ln.includes('base_02') || ln.includes('landscape') || ln.includes('plane') || ln.includes('disc');
+            return ln.includes('base_02') || ln.includes('landscape');
           });
           groundTargets = groundMeshes.length > 0 ? groundMeshes : mapObj.customMapMeshes;
           heightCache.clear();

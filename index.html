@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Clock Tower 3D — Clash Squad v6.0</title>
+<title>Clock Tower 3D — Realistic Clash Squad v6.1</title>
 <link rel="stylesheet" href="css/style.css">
 <script src="libs/three.min.js"></script>
 <script src="libs/GLTFLoader.js"></script>
@@ -86,6 +86,7 @@
     <div class="stat-chip">🎯 <span id="hs-lbl">0</span></div>
     <button id="btn-cam" title="Switch FPP / TPP">FPP</button>
     <button id="btn-mute" title="Toggle Sound">🔊</button>
+    <button id="btn-pause" title="Pause">⏸</button>
   </div>
 
   <div id="bottom-status">
@@ -145,7 +146,7 @@
 </div>
 
 <div id="start-overlay" class="overlay">
-  <div class="logo-tag">FREE FIRE CLASH SQUAD 4v4 • v6.0 ULTIMATE OFFLINE</div>
+  <div class="logo-tag">FREE FIRE CLASH SQUAD 4v4 • v6.1 REALISTIC EDITION</div>
   <h1>CLOCK TOWER<br>SURVIVAL</h1>
   <p class="sub"><b>Real 4v4 Clash Squad</b> — Solid Cover Walls, 3D Squad Teammates &amp; Revive, Enemy Gloo AI, Cyber Airdrop, aur <b>Drag Headshot Aim-Assist</b>!</p>
   <div class="controls-strip">
@@ -164,9 +165,9 @@
     <button id="btn-autofire" class="mini-lobby-btn">AUTO-FIRE: OFF</button>
     <div class="weather-group" id="sens-group"><button class="sens-btn" data-sens="0.72">SENS: LOW</button><button class="sens-btn active" data-sens="1.05">MED</button><button class="sens-btn" data-sens="1.45">HIGH</button></div>
     <div class="weather-group">
-      <button class="wx-btn active" data-wx="night">NIGHT</button>
+      <button class="wx-btn active" data-wx="day">DAY</button>
       <button class="wx-btn" data-wx="sunset">SUNSET</button>
-      <button class="wx-btn" data-wx="day">DAY</button>
+      <button class="wx-btn" data-wx="night">NIGHT</button>
     </div>
   </div>
   <button id="btn-play" class="cta-btn">PLAY CLASH SQUAD 4v4</button>
@@ -185,6 +186,15 @@
   <div class="shop-grid" id="cs-shop-grid"></div>
   <button id="btn-cs-ready" class="cta-btn" style="margin-top:14px; padding:11px 36px; font-size:15px;">FIGHT NOW</button>
 </div>
+
+<div id="pause-modal" class="overlay" style="display:none; z-index:9998;">
+  <div class="logo-tag">MATCH PAUSED</div>
+  <h2 class="shop-title">CLASH SQUAD PAUSED</h2>
+  <button id="btn-resume" class="cta-btn" style="margin-bottom:12px; padding:12px 42px; font-size:15px;">RESUME FIGHT</button>
+  <button id="btn-exit-lobby" class="mini-lobby-btn" style="padding:10px 28px; font-size:13px; border-color:#fb7185; color:#fecdd3;">EXIT TO LOBBY</button>
+</div>
+
+<div id="knocked-banner" style="display:none;">⚠️ YOU ARE KNOCKED! ALLY COMING TO REVIVE (<span id="knocked-sec">12</span>s)</div>
 
 <div id="end-overlay" class="overlay" style="display:none;">
   <div class="logo-tag" id="end-tag">MATCH COMPLETE</div>

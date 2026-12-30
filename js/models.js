@@ -140,9 +140,23 @@
         model.traverse((obj) => {
           if (obj.isSkinnedMesh || obj.isMesh) {
             obj.frustumCulled = false;
+            if (obj.material) {
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              mats.forEach((m) => {
+                if (m.emissive) m.emissive.setHex(isBoss ? 0x331c00 : 0x260808);
+              });
+            }
           }
         });
         g.add(model);
+        // High-visibility Red Tactical Ring at enemy feet + floating Red Chevron
+        const enRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.52 * sc, 0.72 * sc, 20),
+          new THREE.MeshBasicMaterial({ color: isBoss ? 0xffbb22 : 0xff2233, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+        );
+        enRing.rotation.x = -Math.PI / 2;
+        enRing.position.y = 0.07;
+        g.add(enRing);
 
         const hasRealAnim = gltf.animations && gltf.animations.length > 0 && gltf.animations[0].duration > 0.05;
         if (hasRealAnim) {
