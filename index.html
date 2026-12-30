@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Clock Tower 3D — GOD MODE Clash Squad v7.2</title>
+<title>Clock Tower 3D — REAL FREE FIRE CS v8.0</title>
 <link rel="stylesheet" href="css/style.css">
 <script src="libs/three.min.js"></script>
 <script src="libs/GLTFLoader.js"></script>
@@ -104,6 +104,7 @@
     </div>
     <div class="ammo-row">
       <span id="zone-lbl">SAFE ZONE: 100%</span>
+      <span id="armor-lbl">🦺 0% • 🪖 0%</span>
       <span id="ammo-lbl">AK-47 • 30/30</span>
     </div>
   </div>
@@ -151,13 +152,21 @@
   <button id="btn-crouch" class="action-btn">
     <span class="btn-lbl">DUCK</span>
   </button>
+  <button id="btn-freelook" class="action-btn"><span class="btn-lbl">👁 EYE</span></button>
   <button id="btn-jump" class="action-btn">
     <span class="btn-lbl">JUMP</span>
   </button>
 </div>
 
+<div id="hud-editor-bar" style="display:none;">
+  <div class="he-title">🎛️ DRAG ANY BUTTON TO MOVE</div>
+  <label class="he-scale">SIZE <input id="hud-size-slider" type="range" min="75" max="135" value="100"> <span id="hud-size-val">100%</span></label>
+  <button id="btn-hud-reset" class="he-btn reset">RESET</button>
+  <button id="btn-hud-save" class="he-btn save">SAVE HUD</button>
+</div>
+
 <div id="start-overlay" class="overlay">
-  <div class="logo-tag">FREE FIRE CLASH SQUAD 4v4 • v7.2 GOD MODE</div>
+  <div class="logo-tag">FREE FIRE CLASH SQUAD 4v4 • v8.0 REAL CS EDITION</div>
   <h1>CLOCK TOWER<br>SURVIVAL</h1>
   <p class="sub"><b>Real 4v4 Clash Squad</b> — Solid Cover Walls, 3D Squad Teammates &amp; Revive, Enemy Gloo AI, Cyber Airdrop, aur <b>Drag Headshot Aim-Assist</b>!</p>
   <div class="controls-strip">
@@ -172,6 +181,7 @@
     <div class="coin-pill">🪙 <span id="lobby-coins">200</span></div>
     <div class="coin-pill" style="border-color:#22c55e;color:#bbf7d0;">🏆 <span id="lobby-best">0</span></div>
     <button id="btn-open-shop" class="mini-lobby-btn">SHOP &amp; SKINS</button>
+    <button id="btn-hud-edit" class="mini-lobby-btn" style="border-color:#facc15;color:#fef08a;">🎛️ CUSTOM HUD</button>
     <div class="coin-pill" style="border-color:#f97316;color:#fed7aa;">🔥 STREAK <span id="lobby-streak">0</span></div>
     <input id="player-name-input" type="text" maxlength="12" value="NEERAJ" placeholder="YOUR IGN" title="Your Free Fire Name">
     <div class="weather-group" id="skill-group">
@@ -214,7 +224,8 @@
 <div id="pause-modal" class="overlay" style="display:none; z-index:9998;">
   <div class="logo-tag">MATCH PAUSED</div>
   <h2 class="shop-title">CLASH SQUAD PAUSED</h2>
-  <button id="btn-resume" class="cta-btn" style="margin-bottom:12px; padding:12px 42px; font-size:15px;">RESUME FIGHT</button>
+  <button id="btn-resume" class="cta-btn" style="margin-bottom:10px; padding:12px 42px; font-size:15px;">RESUME FIGHT</button>
+  <button id="btn-pause-hud" class="mini-lobby-btn" style="margin-bottom:10px; padding:9px 26px; font-size:12px; border-color:#facc15; color:#fef08a;">🎛️ CUSTOM HUD</button>
   <button id="btn-exit-lobby" class="mini-lobby-btn" style="padding:10px 28px; font-size:13px; border-color:#fb7185; color:#fecdd3;">EXIT TO LOBBY</button>
 </div>
 

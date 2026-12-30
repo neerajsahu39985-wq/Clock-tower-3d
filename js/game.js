@@ -66,27 +66,27 @@
   const WEAPONS = {
     ak47: {
       name: 'AK-47', mode: 'AUTO', rate: 0.14, recoil: 0.045, magSize: 30, reloadTime: 1.4,
-      bodyDmg: [36, 46], headDmg: [98, 118], tracer: 0xffe066,
+      bodyDmg: [36, 46], headDmg: [98, 118], optRange: 38, minFalloff: 0.72, tracer: 0xffe066,
       zoomFov: 44, scopeTag: '2X AK-47', color: 0xffb824, barrelLen: 0.36
     },
     mp40: {
       name: 'MP40', mode: 'RAPID SMG', rate: 0.075, recoil: 0.028, magSize: 32, reloadTime: 1.2,
-      bodyDmg: [22, 29], headDmg: [62, 76], tracer: 0x5ceeff,
+      bodyDmg: [22, 29], headDmg: [62, 76], optRange: 19, minFalloff: 0.50, tracer: 0x5ceeff,
       zoomFov: 48, scopeTag: '2X MP40', color: 0x38bdf8, barrelLen: 0.22
     },
     awm: {
       name: 'AWM', mode: 'SNIPER', rate: 0.92, recoil: 0.11, magSize: 5, reloadTime: 1.8,
-      bodyDmg: [130, 155], headDmg: [360, 410], tracer: 0xff5a36,
+      bodyDmg: [130, 155], headDmg: [360, 410], optRange: 95, minFalloff: 1.0, tracer: 0xff5a36,
       zoomFov: 20, scopeTag: '6X AWM', color: 0x22c55e, barrelLen: 0.58
     },
     m1887: {
       name: 'M1887 GOLD', mode: 'SHOTGUN', rate: 0.58, recoil: 0.095, magSize: 2, reloadTime: 1.3,
-      bodyDmg: [34, 42], headDmg: [82, 98], pellets: 5, spread: 0.055,
+      bodyDmg: [34, 42], headDmg: [82, 98], optRange: 13, minFalloff: 0.34, pellets: 5, spread: 0.055,
       tracer: 0xffd43b, zoomFov: 56, scopeTag: 'IRON M1887', color: 0xfacc15, barrelLen: 0.30
     },
     deagle: {
       name: 'DESERT EAGLE', mode: 'ONE-TAP', rate: 0.36, recoil: 0.085, magSize: 7, reloadTime: 1.25,
-      bodyDmg: [62, 74], headDmg: [215, 248], tracer: 0xfef08a,
+      bodyDmg: [62, 74], headDmg: [215, 248], optRange: 27, minFalloff: 0.65, tracer: 0xfef08a,
       zoomFov: 50, scopeTag: 'RED DOT DEAGLE', color: 0xe2e8f0, barrelLen: 0.24
     }
   };
@@ -214,6 +214,9 @@
   let playerVy = 0, onGround = true;
   let hp = 200, maxHp = 200, glooLeft = 5, medLeft = 4, nadeLeft = 3, smokeLeft = 1, medTimer = 0;
   let smokeClouds = [], squadCmd = 'hold', booyahCamTimer = 0;
+  let ownedWeapons = { deagle: true, ak47: false, mp40: false, awm: false, m1887: false };
+  let vestHp = 0, helmHp = 0, playerDiedThisRound = false;
+  let freeLookYaw = 0, freeLookActive = false, hudEditing = false, hudEditReturnTo = 'lobby';
   let screenShake = 0, streakCount = 0, streakTimer = 0;
   let lootBoxes = [], grenades = [], shockwaves = [], shells = [], fallingCorpses = [], stepTimer = 0, slowMoTimer = 0, aimDragUp = 0;
   let alokActive = 0, alokCooldown = 0;
@@ -282,7 +285,7 @@
     { id: 'gun_dragon', name: 'Dragon Crimson', type: 'gun', price: 180, color: 0xef4444, swatch: '#ef4444' },
     { id: 'gun_cobra', name: 'Cobra Cyan', type: 'gun', price: 240, color: 0x06b6d4, swatch: '#06b6d4' }
   ];
-  let saveData = { coins: 200, rp: 0, bestKills: 0, streak: 0, sens: 1.05, autoFire: false, skill: 'alok', ign: 'NEERAJ', owned: ['hero_alok', 'gun_classic'], hero: 'hero_alok', gun: 'gun_classic' };
+  let saveData = { coins: 200, rp: 0, bestKills: 0, streak: 0, sens: 1.05, autoFire: false, skill: 'alok', ign: 'NEERAJ', hudScale: 100, hudLayout: {}, owned: ['hero_alok', 'gun_classic'], hero: 'hero_alok', gun: 'gun_classic' };
   let cyberCrate = null, cyberProgress = 0;
   function announce(text) {
     try {
@@ -619,10 +622,19 @@
     SFX.scope(scoped);
   }
 
+  function syncWeaponButtons() {
+    document.querySelectorAll('.wpn-btn').forEach((b) => {
+      const k = b.dataset.wpn;
+      const own = !!ownedWeapons[k];
+      b.classList.toggle('locked', !own);
+      b.classList.toggle('gold-unlocked', k === 'm1887' && own);
+      b.classList.toggle('active', k === curWpnKey);
+    });
+  }
   function selectWeapon(key) {
     if (!WEAPONS[key]) return;
-    if (key === 'm1887' && !m1887Unlocked) {
-      showToast('AIRDROP LOOT KARO TO UNLOCK M1887!');
+    if (!ownedWeapons[key]) {
+      showToast(`CS STORE SE ${WEAPONS[key].name} BUY KARO!`);
       return;
     }
     curWpnKey = key;
@@ -631,9 +643,15 @@
     const col = (gSkin && gSkin.id !== 'gun_classic') ? gSkin.color : w.color;
     gunMatAccent.color.setHex(col);
     if (playerHero.gunAccent) playerHero.gunAccent.material.color.setHex(col);
-    gunBarrel.scale.z = w.barrelLen / 0.36;
+    // Distinct 3D gun silhouettes per weapon
+    gunBarrel.scale.set(key === 'm1887' ? 1.55 : (key === 'deagle' ? 1.15 : 1), key === 'deagle' ? 1.2 : 1, w.barrelLen / 0.36);
+    gunBody.scale.set(key === 'deagle' ? 0.85 : 1, key === 'deagle' ? 0.92 : 1, key === 'deagle' ? 0.56 : (key === 'awm' ? 1.25 : 1));
+    gunMag.scale.set(1, key === 'mp40' ? 1.45 : (key === 'deagle' ? 0.65 : 1), 1);
+    gunMag.visible = (key !== 'm1887');
+    gunSuppressor.visible = (key === 'awm' || key === 'mp40');
     gunScope.visible = (key === 'awm');
     syncGunModel();
+    syncWeaponButtons();
     $('ammo-lbl').textContent = `${w.name} • ${ammoMap[key]}/${w.magSize}`;
     $('scope-tag').textContent = w.scopeTag;
     document.querySelectorAll('.wpn-btn').forEach((b) => {
@@ -1108,6 +1126,11 @@
           const isHs = hit.object.userData.part === 'head';
           const range = isHs ? w.headDmg : w.bodyDmg;
           let dmg = range[0] + Math.floor(Math.random() * (range[1] - range[0] + 1));
+          const distHit = hit.distance || 10;
+          if (w.optRange && distHit > w.optRange) {
+            const drop = Math.max(w.minFalloff || 0.5, 1 - ((distHit - w.optRange) / 36));
+            dmg = Math.max(5, Math.round(dmg * drop));
+          }
           if (alokActive > 0 && saveData.skill === 'kelly') dmg = Math.round(dmg * 1.35);
           dmgTotals.set(e, (dmgTotals.get(e) || 0) + dmg);
           if (isHs) { hsFlags.set(e, true); anyHs = true; }
@@ -1164,9 +1187,31 @@
     }
   }
 
+  function calcStereoPan(worldPos) {
+    if (!worldPos) return { pan: 0, vol: 1 };
+    const dx = worldPos.x - playerPos.x, dz = worldPos.z - playerPos.z;
+    const dist = Math.hypot(dx, dz);
+    const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const pan = dist > 0.2 ? Math.max(-1, Math.min(1, (rx * dx + rz * dz) / dist)) : 0;
+    const vol = Math.max(0.22, Math.min(1.0, 1.15 - dist / 46));
+    return { pan, vol };
+  }
   function damagePlayer(rawDmg, sourcePos) {
     if (!playing || playerKnocked) return;
-    hp -= Math.round(rawDmg * (1 - helmetShield));
+    let dmg = rawDmg;
+    if (vestHp > 0) {
+      const blocked = Math.round(dmg * 0.30);
+      dmg -= blocked;
+      vestHp = Math.max(0, vestHp - Math.max(6, blocked * 2));
+      if (vestHp === 0) showToast('💔 VEST BROKEN!');
+    }
+    if (helmHp > 0) {
+      const hBlock = Math.round(dmg * 0.22);
+      dmg -= hBlock;
+      helmHp = Math.max(0, helmHp - Math.max(5, hBlock * 2));
+      if (helmHp === 0) showToast('💔 HELMET BROKEN!');
+    }
+    hp -= Math.max(1, Math.round(dmg));
     SFX.hurt();
     pulseScreen('dmg-vignette', 160);
     if (sourcePos) showDamageDirection(sourcePos);
@@ -1184,7 +1229,7 @@
         showToast('⚠️ YOU ARE KNOCKED! ALLY REVIVE KARNE AA RAHA HAI!');
         updateCsScorebar();
       } else {
-        hp = 0;
+        hp = 0; playerDiedThisRound = true;
         endMatch(false);
       }
     }
@@ -1201,6 +1246,7 @@
     $('gloo-cnt').textContent = glooLeft; $('med-cnt').textContent = medLeft;
     if ($('nade-cnt')) $('nade-cnt').textContent = nadeLeft;
     if ($('smoke-cnt')) $('smoke-cnt').textContent = smokeLeft;
+    if ($('armor-lbl')) $('armor-lbl').textContent = `🦺 ${Math.round(vestHp)}% • 🪖 ${Math.round(helmHp)}%`;
     if ($('dmg-vignette')) $('dmg-vignette').classList.toggle('low-hp', playing && hp > 0 && hp / maxHp < 0.35);
     $('zone-lbl').textContent = `SAFE ZONE: ${Math.round((zoneRadius / 60) * 100)}%`;
     const cw = WEAPONS[curWpnKey];
@@ -1283,16 +1329,17 @@
   }
 
   const CS_ITEMS = [
-    { id: 'cs_deagle', name: 'Desert Eagle', price: 500, desc: '1-Tap Pistol', apply() { selectWeapon('deagle'); } },
-    { id: 'cs_mp40', name: 'MP40 Cobra', price: 1100, desc: 'Fast SMG', apply() { selectWeapon('mp40'); } },
-    { id: 'cs_m1887', name: 'M1887 One-Tap', price: 1500, desc: 'Close Blast', apply() { m1887Unlocked = true; const mb = $('btn-m1887'); if (mb) { mb.classList.remove('locked'); mb.classList.add('gold-unlocked'); } selectWeapon('m1887'); } },
-    { id: 'cs_awm', name: 'AWM 6X Sniper', price: 1900, desc: '1-Shot Head', apply() { selectWeapon('awm'); } },
+    { id: 'cs_deagle', name: 'Desert Eagle', price: 500, desc: '1-Tap Pistol', apply() { ownedWeapons.deagle = true; selectWeapon('deagle'); } },
+    { id: 'cs_mp40', name: 'MP40 Cobra', price: 1100, desc: 'Fast SMG', apply() { ownedWeapons.mp40 = true; selectWeapon('mp40'); } },
+    { id: 'cs_ak47', name: 'AK-47 Dragon', price: 1400, desc: '3D Rifle', apply() { ownedWeapons.ak47 = true; selectWeapon('ak47'); } },
+    { id: 'cs_m1887', name: 'M1887 One-Tap', price: 1500, desc: 'Close Blast', apply() { m1887Unlocked = true; ownedWeapons.m1887 = true; selectWeapon('m1887'); } },
+    { id: 'cs_awm', name: 'AWM 6X Sniper', price: 1900, desc: '1-Shot Head', apply() { ownedWeapons.awm = true; selectWeapon('awm'); } },
     { id: 'cs_gloo', name: 'Gloo Wall +2', price: 300, desc: 'Instant Cover', apply() { glooLeft = Math.min(8, glooLeft + 2); } },
     { id: 'cs_med', name: 'Medkit +2', price: 250, desc: 'Fast Heal', apply() { medLeft = Math.min(6, medLeft + 2); } },
     { id: 'cs_nade', name: 'Frag Bomb +2', price: 350, desc: 'Area Blast', apply() { nadeLeft = Math.min(5, nadeLeft + 2); } },
     { id: 'cs_smoke', name: 'Smoke +2', price: 250, desc: 'Revive Cover', apply() { smokeLeft = Math.min(4, smokeLeft + 2); } },
-    { id: 'cs_vest', name: 'Vest Lv.3', price: 500, desc: '+50 Max HP', apply() { maxHp = Math.min(200, maxHp + 50); hp = maxHp; } },
-    { id: 'cs_helm', name: 'Helmet Lv.3', price: 400, desc: '-25% Damage', apply() { helmetShield = 0.25; } }
+    { id: 'cs_vest', name: 'Vest Lv.3', price: 500, desc: '100% Armor', apply() { vestHp = 100; maxHp = Math.min(200, Math.max(maxHp, 150)); hp = maxHp; } },
+    { id: 'cs_helm', name: 'Helmet Lv.3', price: 400, desc: '100% Helm', apply() { helmHp = 100; helmetShield = 0.25; } }
   ];
 
   function updateCsScorebar() {
@@ -1370,6 +1417,15 @@
     clearEntities();
     csShopOpen = true;
     isFiring = false; setScoped(false);
+    if (csRound === 1 || playerDiedThisRound) {
+      ownedWeapons = { deagle: true, ak47: false, mp40: false, awm: false, m1887: false };
+      m1887Unlocked = false;
+      vestHp = 0; helmHp = 0; maxHp = 100;
+      selectWeapon('deagle');
+    } else {
+      syncWeaponButtons();
+    }
+    playerDiedThisRound = false;
     hp = maxHp; csFirstBlood = false; csRoundKills = 0;
     ammoMap = { ak47: 30, mp40: 32, awm: 5, m1887: 2, deagle: 7 }; smokeLeft = Math.max(1, smokeLeft);
     reloadTimer = 0;
@@ -1505,7 +1561,8 @@
     airdropTimer = 8.0; airdropDropped = false;
     kills = 0; headshots = 0; totalDamage = 0; zoneRadius = 43; zoneTarget = 58; isFiring = false;
     matchStartTime = performance.now(); playing = true;
-    selectWeapon('ak47'); setScoped(false);
+    ownedWeapons = { deagle: true, ak47: false, mp40: false, awm: false, m1887: false }; vestHp = 0; helmHp = 0;
+    selectWeapon('deagle'); setScoped(false);
     startOverlay.style.display = 'none'; endOverlay.style.display = 'none';
     if ($('btn-cam')) { $('btn-cam').textContent = tppMode ? 'FPP' : 'TPP'; $('btn-cam').classList.toggle('tpp-on', tppMode); }
     hud.style.display = 'block'; touchLayer.style.display = 'block'; crosshair.style.display = 'block';
@@ -1621,6 +1678,133 @@
     $('btn-sb').addEventListener('touchstart', openSb, { passive: false });
     $('btn-sb').addEventListener('click', openSb);
   }
+  // Free-Look Eye Button (Orbit camera 360 around Kelly while running!)
+  const eyeBtn = $('btn-freelook');
+  if (eyeBtn) {
+    let eyeId = null, eyeX = 0;
+    eyeBtn.addEventListener('touchstart', (e) => {
+      if (hudEditing) return;
+      e.preventDefault(); e.stopPropagation();
+      if (eyeId === null && e.changedTouches.length > 0) {
+        eyeId = e.changedTouches[0].identifier; eyeX = e.changedTouches[0].clientX;
+        freeLookActive = true; eyeBtn.classList.add('pressed');
+      }
+    }, { passive: false });
+    eyeBtn.addEventListener('touchmove', (e) => {
+      if (hudEditing || eyeId === null) return;
+      e.preventDefault(); e.stopPropagation();
+      for (const t of e.changedTouches) {
+        if (t.identifier === eyeId) {
+          freeLookYaw -= (t.clientX - eyeX) * 0.011;
+          eyeX = t.clientX; break;
+        }
+      }
+    }, { passive: false });
+    const endEye = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === eyeId) { eyeId = null; freeLookActive = false; eyeBtn.classList.remove('pressed'); break; }
+      }
+    };
+    eyeBtn.addEventListener('touchend', endEye);
+    eyeBtn.addEventListener('touchcancel', endEye);
+  }
+
+  // Custom HUD Layout Editor (Drag any action button + Resize + Save to localStorage!)
+  function applySavedHudLayout() {
+    const sc = (saveData.hudScale || 100) / 100;
+    const layout = saveData.hudLayout || {};
+    document.querySelectorAll('#touch-layer .action-btn').forEach((btn) => {
+      const pos = layout[btn.id];
+      if (pos && typeof pos.x === 'number' && typeof pos.y === 'number') {
+        btn.style.left = pos.x + '%';
+        btn.style.top = pos.y + '%';
+        btn.style.right = 'auto';
+        btn.style.bottom = 'auto';
+      } else {
+        btn.style.left = ''; btn.style.top = ''; btn.style.right = ''; btn.style.bottom = '';
+      }
+      btn.style.transform = sc === 1 ? '' : `scale(${sc})`;
+    });
+    if ($('hud-size-slider')) $('hud-size-slider').value = saveData.hudScale || 100;
+    if ($('hud-size-val')) $('hud-size-val').textContent = (saveData.hudScale || 100) + '%';
+  }
+  applySavedHudLayout();
+
+  function openHudEditor(fromWhere) {
+    hudEditReturnTo = fromWhere;
+    hudEditing = true;
+    startOverlay.style.display = 'none';
+    if ($('pause-modal')) $('pause-modal').style.display = 'none';
+    touchLayer.style.display = 'block';
+    touchLayer.classList.add('editing');
+    if ($('hud-editor-bar')) $('hud-editor-bar').style.display = 'flex';
+  }
+  function closeHudEditor() {
+    hudEditing = false;
+    touchLayer.classList.remove('editing');
+    if ($('hud-editor-bar')) $('hud-editor-bar').style.display = 'none';
+    if (hudEditReturnTo === 'pause') {
+      touchLayer.style.display = 'none';
+      if ($('pause-modal')) $('pause-modal').style.display = 'flex';
+    } else {
+      touchLayer.style.display = 'none';
+      startOverlay.style.display = 'flex';
+    }
+  }
+  if ($('btn-hud-edit')) $('btn-hud-edit').addEventListener('click', () => { SFX.ensure(); openHudEditor('lobby'); });
+  if ($('btn-pause-hud')) {
+    const oP = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } openHudEditor('pause'); };
+    $('btn-pause-hud').addEventListener('click', oP);
+    $('btn-pause-hud').addEventListener('touchstart', oP, { passive: false });
+  }
+  if ($('hud-size-slider')) {
+    $('hud-size-slider').addEventListener('input', (e) => {
+      saveData.hudScale = parseInt(e.target.value, 10) || 100;
+      applySavedHudLayout();
+    });
+  }
+  if ($('btn-hud-reset')) {
+    $('btn-hud-reset').addEventListener('click', () => {
+      saveData.hudLayout = {}; saveData.hudScale = 100; persistSave();
+      applySavedHudLayout(); showToast('HUD RESET TO DEFAULT!');
+    });
+  }
+  if ($('btn-hud-save')) {
+    $('btn-hud-save').addEventListener('click', () => {
+      persistSave(); showToast('CUSTOM HUD SAVED!'); closeHudEditor();
+    });
+  }
+  // Enable dragging on every action button while hudEditing === true
+  document.querySelectorAll('#touch-layer .action-btn').forEach((btn) => {
+    let dragId = null;
+    const moveTo = (cx, cy) => {
+      const xPct = Math.max(2, Math.min(92, ((cx - btn.offsetWidth / 2) / window.innerWidth) * 100));
+      const yPct = Math.max(12, Math.min(88, ((cy - btn.offsetHeight / 2) / window.innerHeight) * 100));
+      btn.style.left = xPct + '%'; btn.style.top = yPct + '%';
+      btn.style.right = 'auto'; btn.style.bottom = 'auto';
+      saveData.hudLayout = saveData.hudLayout || {};
+      saveData.hudLayout[btn.id] = { x: Math.round(xPct * 10) / 10, y: Math.round(yPct * 10) / 10 };
+    };
+    btn.addEventListener('touchstart', (e) => {
+      if (!hudEditing) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      dragId = e.changedTouches[0].identifier;
+    }, { capture: true, passive: false });
+    btn.addEventListener('touchmove', (e) => {
+      if (!hudEditing || dragId === null) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      for (const t of e.changedTouches) if (t.identifier === dragId) { moveTo(t.clientX, t.clientY); break; }
+    }, { capture: true, passive: false });
+    btn.addEventListener('touchend', () => { dragId = null; }, { capture: true });
+    btn.addEventListener('mousedown', (e) => {
+      if (!hudEditing) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      const onMm = (me) => moveTo(me.clientX, me.clientY);
+      const onMu = () => { window.removeEventListener('mousemove', onMm); window.removeEventListener('mouseup', onMu); };
+      window.addEventListener('mousemove', onMm); window.addEventListener('mouseup', onMu);
+    }, { capture: true });
+  });
+
   if ($('btn-close-sb')) {
     const closeSb = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } $('sb-modal').style.display = 'none'; };
     $('btn-close-sb').addEventListener('touchstart', closeSb, { passive: false });
@@ -1878,9 +2062,7 @@
         if (cyberProgress >= 1) {
           scene.remove(cyberCrate); cyberCrate = null;
           $('cyber-bar').style.display = 'none';
-          m1887Unlocked = true;
-          const mb = $('btn-m1887');
-          if (mb) { mb.classList.remove('locked'); mb.classList.add('gold-unlocked'); }
+          m1887Unlocked = true; ownedWeapons.m1887 = true; vestHp = 100; helmHp = 100;
           selectWeapon('m1887');
           maxHp = Math.min(200, maxHp + 50); hp = maxHp; helmetShield = 0.25;
           csCash += 800; glooLeft = Math.min(8, glooLeft + 2);
@@ -2167,7 +2349,7 @@
 
     camera.up.set(0, 1, 0);
     camera.rotation.order = 'YXZ';
-    camera.rotation.set(pitch + recoilKick * 0.75, yaw, 0, 'YXZ');
+    camera.rotation.set(pitch + recoilKick * 0.75, yaw + freeLookYaw, 0, 'YXZ');
     if ((tppMode || inJeep || parachuting || emoteTimer > 0) && !scoped) {
       playerHero.group.position.set(playerPos.x, playerPos.y - (crouching ? 1.08 : 1.72), playerPos.z);
       playerHero.group.rotation.y = yaw;
@@ -2211,9 +2393,12 @@
           playerHero.limbs.armL.rotation.x *= 0.8;
         }
       }
+      if (!freeLookActive && Math.abs(freeLookYaw) > 0.005) freeLookYaw *= Math.max(0, 1 - dt * 12);
+      const viewYaw = yaw + freeLookYaw;
+      const vFwdX = -Math.sin(viewYaw), vFwdZ = -Math.cos(viewYaw), vRightX = Math.cos(viewYaw), vRightZ = -Math.sin(viewYaw);
       const camBack = inJeep ? 7.6 : (parachuting ? 6.4 : 3.8), camRight = (inJeep || parachuting || emoteTimer > 0) ? 0.0 : 0.68;
-      let cx = playerPos.x - fwdX * camBack + rightX * camRight;
-      let cz = playerPos.z - fwdZ * camBack + rightZ * camRight;
+      let cx = playerPos.x - vFwdX * camBack + vRightX * camRight;
+      let cz = playerPos.z - vFwdZ * camBack + vRightZ * camRight;
       let cy = playerPos.y + 0.62 - Math.sin(pitch) * 1.4;
       if (mapData.customMapLoaded && !parachuting) {
         const camFrom = new THREE.Vector3(playerPos.x, playerPos.y + 0.15, playerPos.z);
@@ -2277,9 +2462,31 @@
       }
       if (e.mixer) e.mixer.update(dt);
 
+      // Smart Enemy Revive AI: if a teammate enemy is knocked, closest standing enemy rushes to revive them!
+      let knockedMate = null;
+      for (let ki = 0; ki < enemies.length; ki++) {
+        if (enemies[ki] !== e && enemies[ki].knocked) { knockedMate = enemies[ki]; break; }
+      }
+      if (knockedMate && ei === enemies.findIndex((x) => !x.knocked)) {
+        const dMate = Math.hypot(knockedMate.group.position.x - e.group.position.x, knockedMate.group.position.z - e.group.position.z);
+        if (dMate < 3.0) {
+          if (!e.glooUsed) deployEnemyGloo(e);
+          knockedMate.enRevProg = (knockedMate.enRevProg || 0) + dt / 2.6;
+          if (knockedMate.enRevProg >= 1) {
+            knockedMate.knocked = false; knockedMate.enRevProg = 0;
+            knockedMate.hp = Math.round(knockedMate.maxHp * 0.75);
+            knockedMate.group.scale.y = 1; knockedMate.group.rotation.x = 0;
+            drawEnemyHp(knockedMate);
+            SFX.revive();
+            showToast(`⚠️ ${e.name} REVIVED ${knockedMate.name}!`);
+          }
+          continue;
+        }
+      }
+
       // Smart 4v4 Targeting: Enemy targets closest standing Ally OR Player!
-      let tgtPos = playerPos;
-      let bestTgtDist = Math.hypot(playerPos.x - e.group.position.x, playerPos.z - e.group.position.z);
+      let tgtPos = (knockedMate && ei === enemies.findIndex((x) => !x.knocked)) ? knockedMate.group.position : playerPos;
+      let bestTgtDist = Math.hypot(tgtPos.x - e.group.position.x, tgtPos.z - e.group.position.z);
       for (let ai = 0; ai < allies.length; ai++) {
         const al = allies[ai];
         if (!al.group.visible || al.knocked) continue;
@@ -2329,6 +2536,12 @@
 
       // Animate real rigged GLB skeleton bones OR fallback humanoid limbs while running
       e.walkPhase += dt * e.speed * 2.5;
+      e._stepCd = (e._stepCd || 0.4) - dt;
+      if (e._stepCd <= 0 && dist < 20) {
+        e._stepCd = 0.48;
+        const st = calcStereoPan(e.group.position);
+        SFX.enemyStep(st.pan, st.vol * 0.8);
+      }
       if (e.rig) {
         window.ModelLoader.updateProceduralRig(e.rig, e.walkPhase, e.isBoss);
       } else if (e.limbs) {
@@ -2347,7 +2560,7 @@
       const inSmoke = smokeClouds.some((sm) => Math.hypot(playerPos.x - sm.x, playerPos.z - sm.z) < 4.5);
       if (!parachuting && e.shootTimer <= 0 && dist < (inSmoke ? 12 : 42)) {
         e.shootTimer = e.isBoss ? 0.95 : (1.55 + Math.random() * 1.0);
-        SFX.enemyShoot();
+        const sp = calcStereoPan(e.group.position); SFX.enemyShoot(sp.pan, sp.vol);
         const origin = e.group.position.clone().add(new THREE.Vector3(0, 1.45, 0));
         const aimAt = tgtPos === playerPos ? playerPos : tgtPos.clone().add(new THREE.Vector3(0, 1.25, 0));
         const dir = aimAt.clone().sub(origin).normalize();

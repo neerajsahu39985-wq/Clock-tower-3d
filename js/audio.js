@@ -30,7 +30,17 @@
     osc.start(t); osc.stop(t + dur + 0.02);
   }
 
-  function playNoise(dur, vol, filterFreq) {
+  function connectDest(node, pan) {
+    if (typeof pan === 'number' && Math.abs(pan) > 0.02 && audioCtx.createStereoPanner) {
+      const p = audioCtx.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, pan));
+      node.connect(p); p.connect(audioCtx.destination);
+    } else {
+      node.connect(audioCtx.destination);
+    }
+  }
+
+  function playNoise(dur, vol, filterFreq, pan) {
     if (muted || !audioCtx) return;
     const len = Math.floor(audioCtx.sampleRate * dur);
     const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
@@ -45,7 +55,7 @@
     const t = audioCtx.currentTime;
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(filt); filt.connect(g); g.connect(audioCtx.destination);
+    src.connect(filt); filt.connect(g); connectDest(g, pan);
     src.start(t);
   }
 
@@ -104,7 +114,8 @@
       });
       playTone(110, 55, 0.45, 'triangle', 0.22);
     },
-    enemyShoot() { playNoise(0.07, 0.06, 900); playTone(120, 48, 0.07, 'square', 0.04); },
+    enemyShoot(pan = 0, volScale = 1) { playNoise(0.08, 0.08 * volScale, 920, pan); playTone(120, 48, 0.07, 'square', 0.04 * volScale); },
+    enemyStep(pan = 0, volScale = 1) { playNoise(0.045, 0.065 * volScale, 340, pan); },
     hit() { playTone(620, 260, 0.06, 'triangle', 0.11); },
     headshot() {
       playNoise(0.055, 0.22, 3400);
