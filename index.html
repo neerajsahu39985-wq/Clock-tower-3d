@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Clock Tower 3D — Realistic Clash Squad v6.1</title>
+<title>Clock Tower 3D — GOD MODE Clash Squad v7.0</title>
 <link rel="stylesheet" href="css/style.css">
 <script src="libs/three.min.js"></script>
 <script src="libs/GLTFLoader.js"></script>
@@ -70,6 +70,11 @@
     <div class="wave-pill">
       <div class="wave-title" id="wave-lbl">CLASH SQUAD R1</div>
       <div class="wave-val" id="alive-lbl">ALIVE: 4</div>
+      <div id="squad-cmd-bar">
+        <button class="cmd-btn active" data-cmd="hold">🛡️ HOLD</button>
+        <button class="cmd-btn" data-cmd="rush">⚔️ RUSH</button>
+        <button class="cmd-btn" data-cmd="help">➕ HELP</button>
+      </div>
     </div>
   </div>
 
@@ -79,6 +84,7 @@
     <button class="wpn-btn" data-wpn="mp40"><b>2</b> MP40</button>
     <button class="wpn-btn" data-wpn="awm"><b>3</b> AWM</button>
     <button class="wpn-btn locked" id="btn-m1887" data-wpn="m1887"><b>4</b> M1887</button>
+    <button class="wpn-btn" id="btn-deagle" data-wpn="deagle"><b>5</b> DEAGLE</button>
   </div>
 
   <div class="top-right-hud">
@@ -86,6 +92,7 @@
     <div class="stat-chip">🎯 <span id="hs-lbl">0</span></div>
     <button id="btn-cam" title="Switch FPP / TPP">FPP</button>
     <button id="btn-mute" title="Toggle Sound">🔊</button>
+    <button id="btn-sb" title="4v4 Scoreboard">📊</button>
     <button id="btn-pause" title="Pause">⏸</button>
   </div>
 
@@ -114,7 +121,11 @@
   </button>
   <button id="btn-alok" class="action-btn">
     <span class="badge-cnt" id="alok-cd">RDY</span>
-    <span class="btn-lbl">ALOK</span>
+    <span class="btn-lbl" id="skill-lbl">ALOK</span>
+  </button>
+  <button id="btn-smoke" class="action-btn">
+    <span class="badge-cnt" id="smoke-cnt">1</span>
+    <span class="btn-lbl">SMOKE</span>
   </button>
   <button id="btn-nade" class="action-btn">
     <span class="badge-cnt" id="nade-cnt">3</span>
@@ -146,7 +157,7 @@
 </div>
 
 <div id="start-overlay" class="overlay">
-  <div class="logo-tag">FREE FIRE CLASH SQUAD 4v4 • v6.1 REALISTIC EDITION</div>
+  <div class="logo-tag">FREE FIRE CLASH SQUAD 4v4 • v7.0 GOD MODE</div>
   <h1>CLOCK TOWER<br>SURVIVAL</h1>
   <p class="sub"><b>Real 4v4 Clash Squad</b> — Solid Cover Walls, 3D Squad Teammates &amp; Revive, Enemy Gloo AI, Cyber Airdrop, aur <b>Drag Headshot Aim-Assist</b>!</p>
   <div class="controls-strip">
@@ -162,6 +173,12 @@
     <div class="coin-pill" style="border-color:#22c55e;color:#bbf7d0;">🏆 <span id="lobby-best">0</span></div>
     <button id="btn-open-shop" class="mini-lobby-btn">SHOP &amp; SKINS</button>
     <div class="coin-pill" style="border-color:#f97316;color:#fed7aa;">🔥 STREAK <span id="lobby-streak">0</span></div>
+    <input id="player-name-input" type="text" maxlength="12" value="NEERAJ" placeholder="YOUR IGN" title="Your Free Fire Name">
+    <div class="weather-group" id="skill-group">
+      <button class="skill-btn active" data-skill="alok">✨ ALOK</button>
+      <button class="skill-btn" data-skill="chrono">🛡️ CHRONO</button>
+      <button class="skill-btn" data-skill="kelly">⚡ DASH</button>
+    </div>
     <button id="btn-autofire" class="mini-lobby-btn">AUTO-FIRE: OFF</button>
     <div class="weather-group" id="sens-group"><button class="sens-btn" data-sens="0.72">SENS: LOW</button><button class="sens-btn active" data-sens="1.05">MED</button><button class="sens-btn" data-sens="1.45">HIGH</button></div>
     <div class="weather-group">
@@ -187,6 +204,13 @@
   <button id="btn-cs-ready" class="cta-btn" style="margin-top:14px; padding:11px 36px; font-size:15px;">FIGHT NOW</button>
 </div>
 
+<div id="sb-modal" class="overlay" style="display:none; z-index:9997;">
+  <div class="logo-tag">4v4 CLASH SQUAD SCOREBOARD</div>
+  <h2 class="shop-title">LIVE MATCH STATS</h2>
+  <div id="sb-table-wrap"></div>
+  <button id="btn-close-sb" class="cta-btn" style="margin-top:14px; padding:10px 36px; font-size:14px;">BACK TO MATCH</button>
+</div>
+
 <div id="pause-modal" class="overlay" style="display:none; z-index:9998;">
   <div class="logo-tag">MATCH PAUSED</div>
   <h2 class="shop-title">CLASH SQUAD PAUSED</h2>
@@ -201,6 +225,8 @@
   <h1 id="end-title">BOOYAH!</h1>
   <p class="sub" id="end-sub">Clock Tower safe hai — tumne sabhi Shadow Raiders ko hara diya!</p>
   <div class="rank-pill" id="end-rank" style="margin-bottom:14px;">🥉 BRONZE • 0 RP</div>
+  <div id="end-mvp-pill" class="mvp-pill" style="display:none;">👑 MVP: NEERAJ</div>
+  <div id="end-sb-wrap"></div>
   <div class="stats-grid">
     <div class="s-box"><div class="s-lbl">KILLS</div><div class="s-num" id="st-kills">0</div></div>
     <div class="s-box"><div class="s-lbl">HEADSHOTS</div><div class="s-num" id="st-hs">0</div></div>

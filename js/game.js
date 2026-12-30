@@ -83,6 +83,11 @@
       name: 'M1887 GOLD', mode: 'SHOTGUN', rate: 0.58, recoil: 0.095, magSize: 2, reloadTime: 1.3,
       bodyDmg: [34, 42], headDmg: [82, 98], pellets: 5, spread: 0.055,
       tracer: 0xffd43b, zoomFov: 56, scopeTag: 'IRON M1887', color: 0xfacc15, barrelLen: 0.30
+    },
+    deagle: {
+      name: 'DESERT EAGLE', mode: 'ONE-TAP', rate: 0.36, recoil: 0.085, magSize: 7, reloadTime: 1.25,
+      bodyDmg: [62, 74], headDmg: [215, 248], tracer: 0xfef08a,
+      zoomFov: 50, scopeTag: 'RED DOT DEAGLE', color: 0xe2e8f0, barrelLen: 0.24
     }
   };
   let curWpnKey = 'ak47';
@@ -183,6 +188,19 @@
   alokRing.visible = false;
   scene.add(alokRing);
 
+  // Chrono 360-degree Glowing Blue Force Field Shield Dome
+  const chronoDome = new THREE.Mesh(
+    new THREE.SphereGeometry(2.65, 20, 14),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.24, wireframe: false, side: THREE.DoubleSide, depthWrite: false })
+  );
+  const chronoWire = new THREE.Mesh(
+    new THREE.SphereGeometry(2.68, 12, 8),
+    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.45, wireframe: true })
+  );
+  chronoDome.add(chronoWire);
+  chronoDome.visible = false;
+  scene.add(chronoDome);
+
   // Safe Zone Ring
   const zoneMesh = new THREE.Mesh(
     new THREE.CylinderGeometry(1, 1, 20, 56, 1, true),
@@ -194,7 +212,8 @@
   let playing = false, yaw = 0, pitch = 0;
   let playerPos = new THREE.Vector3(0, 1.72, 28);
   let playerVy = 0, onGround = true;
-  let hp = 200, maxHp = 200, glooLeft = 5, medLeft = 4, nadeLeft = 3, medTimer = 0;
+  let hp = 200, maxHp = 200, glooLeft = 5, medLeft = 4, nadeLeft = 3, smokeLeft = 1, medTimer = 0;
+  let smokeClouds = [], squadCmd = 'hold', booyahCamTimer = 0;
   let screenShake = 0, streakCount = 0, streakTimer = 0;
   let lootBoxes = [], grenades = [], shockwaves = [], shells = [], fallingCorpses = [], stepTimer = 0, slowMoTimer = 0, aimDragUp = 0;
   let alokActive = 0, alokCooldown = 0;
@@ -205,7 +224,8 @@
   let _pGroundTick = 0, _cachedGroundY = 0;
   const csExtraBots = [window.ModelLoader.buildTeammateBot(), window.ModelLoader.buildTeammateBot()];
   csExtraBots.forEach((b) => { b.group.visible = false; b.shootTimer = 1.0; b.walkPhase = 0; scene.add(b.group); });
-  const PLAYER_NAME = 'NEERAJ';
+  let PLAYER_NAME = 'NEERAJ';
+  let matchStats = {};
   const ALLY_NAMES = ['ALOK', 'HAYATO', 'MAXIM'];
   const ENEMY_NAMES = ['RAISTAR', 'WHITE444', 'VINCENZO', 'AJJUBHAI'];
   let paused = false, playerKnocked = false, playerBleedTimer = 0, playerReviveProg = 0;
@@ -250,7 +270,7 @@
   let zoneRadius = 60, zoneTarget = 58, zoneDmgTimer = 0;
   let inJeep = false, bossFireballs = [], weatherMode = 'day', gameMode = 'clash', csFirstBlood = false, csRoundKills = 0, helmetShield = 0;
   let parachuting = false, emoteTimer = 0, crouching = false;
-  let ammoMap = { ak47: 30, mp40: 32, awm: 5, m1887: 2 };
+  let ammoMap = { ak47: 30, mp40: 32, awm: 5, m1887: 2, deagle: 7 };
   let reloadTimer = 0, reloadDur = 1.4;
 
   // Persistent Gold Coins & Shop Skins
@@ -262,7 +282,7 @@
     { id: 'gun_dragon', name: 'Dragon Crimson', type: 'gun', price: 180, color: 0xef4444, swatch: '#ef4444' },
     { id: 'gun_cobra', name: 'Cobra Cyan', type: 'gun', price: 240, color: 0x06b6d4, swatch: '#06b6d4' }
   ];
-  let saveData = { coins: 200, rp: 0, bestKills: 0, streak: 0, sens: 1.05, autoFire: false, owned: ['hero_alok', 'gun_classic'], hero: 'hero_alok', gun: 'gun_classic' };
+  let saveData = { coins: 200, rp: 0, bestKills: 0, streak: 0, sens: 1.05, autoFire: false, skill: 'alok', ign: 'NEERAJ', owned: ['hero_alok', 'gun_classic'], hero: 'hero_alok', gun: 'gun_classic' };
   let cyberCrate = null, cyberProgress = 0;
   function announce(text) {
     try {
@@ -279,6 +299,41 @@
   } catch (err) {}
   function persistSave() {
     try { localStorage.setItem('ct3d_save_v25', JSON.stringify(saveData)); } catch (err) {}
+  }
+  function initMatchStats() {
+    matchStats = {};
+    matchStats[PLAYER_NAME] = { team: 'ally', kills: 0, dmg: 0, isMe: true };
+    ALLY_NAMES.forEach((n) => { matchStats[n] = { team: 'ally', kills: 0, dmg: 0 }; });
+    ENEMY_NAMES.forEach((n) => { matchStats[n] = { team: 'enemy', kills: 0, dmg: 0 }; });
+  }
+  function recordStat(name, kAdd, dAdd) {
+    if (!name) return;
+    const clean = name.replace(' [ALLY]', '').trim();
+    if (!matchStats[clean]) matchStats[clean] = { team: ALLY_NAMES.includes(clean) || clean === PLAYER_NAME ? 'ally' : 'enemy', kills: 0, dmg: 0 };
+    matchStats[clean].kills += kAdd;
+    matchStats[clean].dmg += Math.round(dAdd);
+  }
+  function getMvpEntry() {
+    let bestName = PLAYER_NAME, bestScore = -1;
+    Object.entries(matchStats).forEach(([n, s]) => {
+      const sc = s.kills * 1000 + s.dmg;
+      if (sc > bestScore) { bestScore = sc; bestName = n; }
+    });
+    return { name: bestName, stat: matchStats[bestName] || { kills: 0, dmg: 0 } };
+  }
+  function renderScoreboard(targetId) {
+    const wrap = $(targetId);
+    if (!wrap) return;
+    const mvp = getMvpEntry();
+    const rows = Object.entries(matchStats).sort((a, b) => (b[1].team === 'ally' ? 1 : 0) - (a[1].team === 'ally' ? 1 : 0) || (b[1].kills - a[1].kills) || (b[1].dmg - a[1].dmg));
+    let html = '<table class="sb-table"><thead><tr><th>PLAYER</th><th>TEAM</th><th>KILLS</th><th>DMG</th></tr></thead><tbody>';
+    rows.forEach(([n, s]) => {
+      const cls = (s.team === 'ally' ? 'sb-row-ally' : 'sb-row-enemy') + (s.isMe ? ' sb-row-me' : '');
+      const crown = (n === mvp.name && (s.kills > 0 || s.dmg > 0)) ? ' 👑' : '';
+      html += `<tr class="${cls}"><td>${n}${crown}</td><td>${s.team === 'ally' ? '🔵 YOU' : '🔴 ENEMY'}</td><td>${s.kills}</td><td>${s.dmg}</td></tr>`;
+    });
+    html += '</tbody></table>';
+    wrap.innerHTML = html;
   }
   function getRankInfo(rp) {
     if (rp >= 1200) return { label: '🔥 GRANDMASTER', color: '#ff3b30' };
@@ -508,7 +563,9 @@
       if (isPlayer) showToast(`KNOCKED ${eName}! FINISH HIM!`);
       return;
     }
-    kills++; addCoins(isHs ? 40 : 25); addRP(isHs ? 15 : 10);
+    if (isPlayer) kills++;
+    recordStat(killerName, 1, 0);
+    addCoins(isHs ? 40 : 25); addRP(isHs ? 15 : 10);
     SFX.kill();
     pushKillFeed(killerName, eName, wpnName, isHs);
     if (isPlayer) {
@@ -533,8 +590,12 @@
     }
     updateCsScorebar();
     if (enemies.length === 0) {
-      slowMoTimer = 0.68;
-      setTimeout(() => { if (playing) onAllEnemiesCleared(); }, 720);
+      slowMoTimer = 1.35;
+      booyahCamTimer = 1.45;
+      emoteTimer = 1.5;
+      if (scoped) setScoped(false);
+      SFX.emote();
+      setTimeout(() => { if (playing) onAllEnemiesCleared(); }, 1450);
     }
   }
   function flashHitmarker(isHs) {
@@ -583,14 +644,43 @@
     if (playing) showToast(`${w.name} EQUIPPED!`);
   }
 
+  function syncSkillButtonUI() {
+    const sk = saveData.skill || 'alok';
+    const btn = $('btn-alok'), lbl = $('skill-lbl');
+    if (btn) {
+      btn.classList.remove('skill-chrono', 'skill-kelly');
+      if (sk === 'chrono') btn.classList.add('skill-chrono');
+      else if (sk === 'kelly') btn.classList.add('skill-kelly');
+    }
+    if (lbl) lbl.textContent = sk === 'chrono' ? 'CHRONO' : (sk === 'kelly' ? 'DASH' : 'ALOK');
+    document.querySelectorAll('.skill-btn').forEach((b) => b.classList.toggle('active', b.dataset.skill === sk));
+  }
   function activateAlok() {
-    if (!playing || alokActive > 0 || alokCooldown > 0) return;
-    alokActive = 8.0;
-    alokCooldown = 16.0;
-    alokRing.visible = true;
-    $('alok-vignette').style.opacity = '1';
-    SFX.alok();
-    showToast('ALOK: DROP THE BEAT! (+SPEED +HEAL)');
+    if (!playing || playerKnocked || alokActive > 0 || alokCooldown > 0) return;
+    const sk = saveData.skill || 'alok';
+    if (sk === 'chrono') {
+      alokActive = 6.0;
+      alokCooldown = 18.0;
+      chronoDome.visible = true;
+      chronoDome.position.set(playerPos.x, playerPos.y - 0.5, playerPos.z);
+      SFX.chrono();
+      showToast('🛡️ CHRONO: 360° FORCE SHIELD ACTIVE!');
+    } else if (sk === 'kelly') {
+      alokActive = 5.0;
+      alokCooldown = 12.0;
+      alokRing.material.color.setHex(0x38bdf8);
+      alokRing.visible = true;
+      SFX.dash();
+      showToast('⚡ KELLY DASH: TURBO SPEED + 1.35x DMG!');
+    } else {
+      alokActive = 8.0;
+      alokCooldown = 16.0;
+      alokRing.material.color.setHex(0xffd84d);
+      alokRing.visible = true;
+      $('alok-vignette').style.opacity = '1';
+      SFX.alok();
+      showToast('✨ ALOK: DROP THE BEAT! (+SPEED +HEAL)');
+    }
     updateHud();
   }
 
@@ -873,6 +963,26 @@
     updateHud();
   }
 
+  function throwSmoke() {
+    if (!playing || playerKnocked || smokeLeft <= 0) return;
+    smokeLeft--; SFX.smoke();
+    const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const sx = playerPos.x + fwd.x * 5.2, sz = playerPos.z + fwd.z * 5.2;
+    const sy = mapData.customMapLoaded ? mapData.getGroundY(sx, sz) : 0;
+    const grp = new THREE.Group();
+    const sMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.72, roughness: 1.0, depthWrite: false });
+    for (let i = 0; i < 6; i++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(1.6 + Math.random() * 1.1, 10, 8), sMat);
+      puff.position.set((Math.random() - 0.5) * 3.0, 1.2 + Math.random() * 1.4, (Math.random() - 0.5) * 3.0);
+      grp.add(puff);
+    }
+    grp.position.set(sx, sy, sz);
+    scene.add(grp);
+    smokeClouds.push({ group: grp, x: sx, z: sz, life: 9.0, maxLife: 9.0, mat: sMat });
+    showToast('💨 SMOKE DEPLOYED! SAFE COVER FOR REVIVE!');
+    updateHud();
+  }
+
   function explodeGrenade(pos) {
     SFX.boom();
     screenShake = Math.max(screenShake, 0.42);
@@ -997,7 +1107,8 @@
         if (e) {
           const isHs = hit.object.userData.part === 'head';
           const range = isHs ? w.headDmg : w.bodyDmg;
-          const dmg = range[0] + Math.floor(Math.random() * (range[1] - range[0] + 1));
+          let dmg = range[0] + Math.floor(Math.random() * (range[1] - range[0] + 1));
+          if (alokActive > 0 && saveData.skill === 'kelly') dmg = Math.round(dmg * 1.35);
           dmgTotals.set(e, (dmgTotals.get(e) || 0) + dmg);
           if (isHs) { hsFlags.set(e, true); anyHs = true; }
           spawnShards(hit.point, isHs ? 0xffd43b : 0xff3b30);
@@ -1012,7 +1123,7 @@
       dmgTotals.forEach((dmg, e) => {
         const isHs = !!hsFlags.get(e);
         if (isHs) headshots++;
-        e.hp -= dmg; totalDamage += dmg; e.hitFlash = 0.14; e.flinch = 0.16;
+        e.hp -= dmg; totalDamage += dmg; recordStat(PLAYER_NAME, 0, dmg); e.hitFlash = 0.14; e.flinch = 0.16;
         popDamage(dmg, isHs);
         drawEnemyHp(e);
         crosshair.classList.add('bloom');
@@ -1089,6 +1200,8 @@
     $('kills-lbl').textContent = kills; $('hs-lbl').textContent = headshots;
     $('gloo-cnt').textContent = glooLeft; $('med-cnt').textContent = medLeft;
     if ($('nade-cnt')) $('nade-cnt').textContent = nadeLeft;
+    if ($('smoke-cnt')) $('smoke-cnt').textContent = smokeLeft;
+    if ($('dmg-vignette')) $('dmg-vignette').classList.toggle('low-hp', playing && hp > 0 && hp / maxHp < 0.35);
     $('zone-lbl').textContent = `SAFE ZONE: ${Math.round((zoneRadius / 60) * 100)}%`;
     const cw = WEAPONS[curWpnKey];
     $('ammo-lbl').textContent = reloadTimer > 0 ? `RELOADING...` : `${cw.name} • ${ammoMap[curWpnKey]}/${cw.magSize}`;
@@ -1159,6 +1272,8 @@
     cyberProgress = 0;
     if ($('cyber-bar')) $('cyber-bar').style.display = 'none';
     enemyGrenades.forEach((eg) => { scene.remove(eg.mesh); if (eg.dangerRing) scene.remove(eg.dangerRing); }); enemyGrenades = [];
+    smokeClouds.forEach((sm) => scene.remove(sm.group)); smokeClouds = [];
+    chronoDome.visible = false; booyahCamTimer = 0;
     playerKnocked = false; playerBleedTimer = 0; playerReviveProg = 0;
     if ($('knocked-banner')) $('knocked-banner').style.display = 'none';
     if ($('revive-bar')) $('revive-bar').style.display = 'none';
@@ -1168,12 +1283,14 @@
   }
 
   const CS_ITEMS = [
+    { id: 'cs_deagle', name: 'Desert Eagle', price: 500, desc: '1-Tap Pistol', apply() { selectWeapon('deagle'); } },
     { id: 'cs_mp40', name: 'MP40 Cobra', price: 1100, desc: 'Fast SMG', apply() { selectWeapon('mp40'); } },
     { id: 'cs_m1887', name: 'M1887 One-Tap', price: 1500, desc: 'Close Blast', apply() { m1887Unlocked = true; const mb = $('btn-m1887'); if (mb) { mb.classList.remove('locked'); mb.classList.add('gold-unlocked'); } selectWeapon('m1887'); } },
     { id: 'cs_awm', name: 'AWM 6X Sniper', price: 1900, desc: '1-Shot Head', apply() { selectWeapon('awm'); } },
     { id: 'cs_gloo', name: 'Gloo Wall +2', price: 300, desc: 'Instant Cover', apply() { glooLeft = Math.min(8, glooLeft + 2); } },
     { id: 'cs_med', name: 'Medkit +2', price: 250, desc: 'Fast Heal', apply() { medLeft = Math.min(6, medLeft + 2); } },
     { id: 'cs_nade', name: 'Frag Bomb +2', price: 350, desc: 'Area Blast', apply() { nadeLeft = Math.min(5, nadeLeft + 2); } },
+    { id: 'cs_smoke', name: 'Smoke +2', price: 250, desc: 'Revive Cover', apply() { smokeLeft = Math.min(4, smokeLeft + 2); } },
     { id: 'cs_vest', name: 'Vest Lv.3', price: 500, desc: '+50 Max HP', apply() { maxHp = Math.min(200, maxHp + 50); hp = maxHp; } },
     { id: 'cs_helm', name: 'Helmet Lv.3', price: 400, desc: '-25% Damage', apply() { helmetShield = 0.25; } }
   ];
@@ -1254,7 +1371,7 @@
     csShopOpen = true;
     isFiring = false; setScoped(false);
     hp = maxHp; csFirstBlood = false; csRoundKills = 0;
-    ammoMap = { ak47: 30, mp40: 32, awm: 5, m1887: 2 };
+    ammoMap = { ak47: 30, mp40: 32, awm: 5, m1887: 2, deagle: 7 }; smokeLeft = Math.max(1, smokeLeft);
     reloadTimer = 0;
     const baseGY = mapData.customMapLoaded ? mapData.getGroundY(0, 22, 25, 45) : 0;
     playerPos.set(0, baseGY + 1.72, 22); playerVy = 0; onGround = true; yaw = 0; pitch = 0;
@@ -1337,9 +1454,14 @@
     csShopOpen = false;
     csFreezeTimer = 2.4;
     csLastFreezeSec = 4;
+    allies.forEach((b) => {
+      window.ModelLoader.upgradeTeammateModel(b);
+      b.group.visible = true;
+    });
+    updateCsScorebar();
     $('cs-shop-modal').style.display = 'none';
     touchLayer.style.display = 'block';
-    showToast(`ROUND ${csRound} — GET READY!`);
+    showToast(`ROUND ${csRound} — 4v4 SQUAD READY!`);
   }
   $('btn-cs-ready').addEventListener('touchstart', closeCsShopAndFight, { passive: false });
   $('btn-cs-ready').addEventListener('click', closeCsShopAndFight);
@@ -1366,8 +1488,10 @@
     $('drive-lbl').textContent = 'DRIVE'; $('btn-drive').classList.remove('in-jeep'); $('btn-drive').style.display = 'none';
     squadBot.group.position.set(-3.2, 0, 26); squadBot.group.visible = true; squadBot.shootTimer = 0.8;
     applyEquippedSkins();
-    hp = maxHp; glooLeft = 5; medLeft = 4; nadeLeft = 3; medTimer = 0;
-    ammoMap = { ak47: 30, mp40: 32, awm: 5, m1887: 2 }; reloadTimer = 0; crouching = false; $('btn-crouch').classList.remove('active');
+    PLAYER_NAME = (saveData.ign || 'NEERAJ').trim().toUpperCase() || 'NEERAJ';
+    initMatchStats(); syncSkillButtonUI();
+    hp = maxHp; glooLeft = 5; medLeft = 4; nadeLeft = 3; smokeLeft = 1; medTimer = 0;
+    ammoMap = { ak47: 30, mp40: 32, awm: 5, m1887: 2, deagle: 7 }; reloadTimer = 0; crouching = false; $('btn-crouch').classList.remove('active');
     streakCount = 0; streakTimer = 0; screenShake = 0;
     $('streak-banner').classList.remove('show');
     alokActive = 0; alokCooldown = 0; alokRing.visible = false;
@@ -1416,7 +1540,14 @@
     if (kills > (saveData.bestKills || 0)) { saveData.bestKills = kills; persistSave(); }
     updateRankUI();
     $('st-dmg').textContent = totalDamage; $('st-time').textContent = elapsed + 's';
-    if (win) { addCoins(150); addRP(60); SFX.booyah(); showToast('+150 COINS • +60 RP!'); }
+    const mvp = getMvpEntry();
+    if ($('end-mvp-pill')) {
+      $('end-mvp-pill').style.display = 'inline-block';
+      $('end-mvp-pill').textContent = `👑 MATCH MVP: ${mvp.name} (${mvp.stat.kills} KILLS • ${mvp.stat.dmg} DMG)`;
+    }
+    renderScoreboard('end-sb-wrap');
+    if (mvp.name === PLAYER_NAME && kills > 0) { addCoins(100); showToast('👑 YOU ARE MVP! +100 BONUS COINS!'); }
+    if (win) { addCoins(150); addRP(60); SFX.booyah(); }
     setTimeout(() => { if (!playing) SFX.startLobbyBgm(); }, 1800);
   }
 
@@ -1449,7 +1580,49 @@
   $('btn-crouch').addEventListener('click', (e) => { e.stopPropagation(); SFX.ensure(); toggleCrouch(); });
   $('btn-crouch').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); SFX.ensure(); toggleCrouch(); }, { passive: false });
   $('btn-emote').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); SFX.ensure(); triggerEmote(); }, { passive: false });
-  applyEquippedSkins(); renderShop(); updateRankUI(); setWeather('day');
+  applyEquippedSkins(); renderShop(); updateRankUI(); setWeather('day'); syncSkillButtonUI();
+  if ($('player-name-input')) {
+    $('player-name-input').value = saveData.ign || 'NEERAJ';
+    PLAYER_NAME = saveData.ign || 'NEERAJ';
+    $('player-name-input').addEventListener('input', (e) => {
+      const v = e.target.value.replace(/[^a-zA-Z0-9_ ]/g, '').toUpperCase();
+      saveData.ign = v || 'NEERAJ'; PLAYER_NAME = saveData.ign; persistSave();
+    });
+  }
+  document.querySelectorAll('.skill-btn').forEach((b) => {
+    b.addEventListener('click', () => {
+      SFX.ensure();
+      saveData.skill = b.dataset.skill; persistSave(); syncSkillButtonUI();
+      showToast(`SKILL: ${b.dataset.skill.toUpperCase()} EQUIPPED!`);
+    });
+  });
+  document.querySelectorAll('.cmd-btn').forEach((b) => {
+    const runCmd = (e) => {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      SFX.ensure(); SFX.radio();
+      squadCmd = b.dataset.cmd;
+      document.querySelectorAll('.cmd-btn').forEach((x) => x.classList.toggle('active', x.dataset.cmd === squadCmd));
+      if (squadCmd === 'rush') { showToast('⚔️ SQUAD: RUSH ENEMIES!'); announce('Squad, Rush!'); }
+      else if (squadCmd === 'help') { showToast('➕ SQUAD: COME HELP ME!'); announce('Need backup!'); }
+      else { showToast('🛡️ SQUAD: HOLD FORMATION!'); announce('Hold position!'); }
+    };
+    b.addEventListener('touchstart', runCmd, { passive: false });
+    b.addEventListener('click', runCmd);
+  });
+  if ($('btn-smoke')) {
+    $('btn-smoke').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); SFX.ensure(); throwSmoke(); }, { passive: false });
+    $('btn-smoke').addEventListener('click', (e) => { e.stopPropagation(); SFX.ensure(); throwSmoke(); });
+  }
+  if ($('btn-sb')) {
+    const openSb = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } SFX.ensure(); renderScoreboard('sb-table-wrap'); $('sb-modal').style.display = 'flex'; };
+    $('btn-sb').addEventListener('touchstart', openSb, { passive: false });
+    $('btn-sb').addEventListener('click', openSb);
+  }
+  if ($('btn-close-sb')) {
+    const closeSb = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } $('sb-modal').style.display = 'none'; };
+    $('btn-close-sb').addEventListener('touchstart', closeSb, { passive: false });
+    $('btn-close-sb').addEventListener('click', closeSb);
+  }
   function setPaused(on) {
     if (!playing) return;
     paused = !!on;
@@ -1610,6 +1783,7 @@
     if (e.code === 'Digit2') selectWeapon('mp40');
     if (e.code === 'Digit3') selectWeapon('awm');
     if (e.code === 'Digit4') selectWeapon('m1887');
+    if (e.code === 'Digit5') selectWeapon('deagle');
     if (e.code === 'KeyC') toggleTPP();
     if (e.code === 'KeyV') toggleJeep();
     if (e.code === 'KeyB') triggerEmote();
@@ -1717,20 +1891,38 @@
       }
     }
 
-    // Alok Skill ("Drop the Beat") Timer, Auto-Heal & Rotating Ring
+    // Active Character Skill Timer (Alok / Chrono Shield / Kelly Dash)
     if (alokActive > 0) {
       alokActive = Math.max(0, alokActive - dt);
-      hp = Math.min(maxHp, hp + 12 * dt);
-      alokRing.position.set(playerPos.x, Math.max(0.09, playerPos.y - 1.6), playerPos.z);
-      alokRing.rotation.z = now * 0.003;
-      const pulse = 1 + Math.sin(now * 0.01) * 0.1;
-      alokRing.scale.set(pulse, pulse, 1);
+      const sk = saveData.skill || 'alok';
+      if (sk === 'alok') {
+        hp = Math.min(maxHp, hp + 12 * dt);
+        alokRing.position.set(playerPos.x, Math.max(0.09, playerPos.y - 1.6), playerPos.z);
+        alokRing.rotation.z = now * 0.003;
+        const pulse = 1 + Math.sin(now * 0.01) * 0.1;
+        alokRing.scale.set(pulse, pulse, 1);
+      } else if (sk === 'chrono') {
+        chronoDome.position.set(playerPos.x, playerPos.y - 0.5, playerPos.z);
+        chronoDome.rotation.y += dt * 1.4;
+      } else if (sk === 'kelly') {
+        alokRing.position.set(playerPos.x, Math.max(0.09, playerPos.y - 1.6), playerPos.z);
+        alokRing.rotation.z = now * 0.009;
+      }
       if (alokActive <= 0) {
         alokRing.visible = false;
+        chronoDome.visible = false;
         $('alok-vignette').style.opacity = '0';
       }
     } else if (alokCooldown > 0) {
       alokCooldown = Math.max(0, alokCooldown - dt);
+    }
+    // Smoke Clouds fade & lifetime
+    for (let i = smokeClouds.length - 1; i >= 0; i--) {
+      const sm = smokeClouds[i];
+      sm.life -= dt;
+      sm.group.rotation.y += dt * 0.25;
+      sm.mat.opacity = Math.min(0.72, (sm.life / 2.0) * 0.72);
+      if (sm.life <= 0) { scene.remove(sm.group); smokeClouds.splice(i, 1); }
     }
 
     const showHero = (tppMode || parachuting || emoteTimer > 0) && !scoped && !inJeep;
@@ -1744,7 +1936,7 @@
     const mag = Math.hypot(mx, mz); if (mag > 1) { mx /= mag; mz /= mag; }
 
     const isSprinting = !scoped && !crouching && mag > 0.82 && !inJeep;
-    const baseSpd = alokActive > 0 ? 15.2 : (parachuting ? 14.0 : (isSprinting ? 12.8 : 10.8));
+    const baseSpd = alokActive > 0 ? (saveData.skill === 'kelly' ? 21.5 : 15.2) : (parachuting ? 14.0 : (isSprinting ? 12.8 : 10.8));
     const spd = playerKnocked ? 2.4 : (scoped ? baseSpd * 0.58 : (crouching ? baseSpd * 0.68 : baseSpd));
     const targetFov = scoped ? WEAPONS[curWpnKey].zoomFov : (inJeep ? 77 : (isSprinting ? 75 : 72));
     if (Math.abs(camera.fov - targetFov) > 0.1) {
@@ -2035,11 +2227,18 @@
           }
         }
       }
-      camera.position.set(
-        Math.max(-ARENA_HALF + 1.2, Math.min(ARENA_HALF - 1.2, cx)),
-        Math.max(1.2, cy),
-        Math.max(-ARENA_HALF + 1.2, Math.min(ARENA_HALF - 1.2, cz))
-      );
+      if (booyahCamTimer > 0) {
+        booyahCamTimer = Math.max(0, booyahCamTimer - rawDt);
+        const ang = yaw + Math.PI + Math.sin(now * 0.0025) * 0.45;
+        camera.position.set(playerPos.x - Math.sin(ang) * 3.4, playerPos.y + 0.2, playerPos.z - Math.cos(ang) * 3.4);
+        camera.lookAt(playerPos.x, playerPos.y - 0.35, playerPos.z);
+      } else {
+        camera.position.set(
+          Math.max(-ARENA_HALF + 1.2, Math.min(ARENA_HALF - 1.2, cx)),
+          Math.max(1.2, cy),
+          Math.max(-ARENA_HALF + 1.2, Math.min(ARENA_HALF - 1.2, cz))
+        );
+      }
     } else {
       camera.position.copy(playerPos);
     }
@@ -2142,7 +2341,8 @@
       }
 
       e.shootTimer -= dt;
-      if (!parachuting && e.shootTimer <= 0 && dist < 42) {
+      const inSmoke = smokeClouds.some((sm) => Math.hypot(playerPos.x - sm.x, playerPos.z - sm.z) < 4.5);
+      if (!parachuting && e.shootTimer <= 0 && dist < (inSmoke ? 12 : 42)) {
         e.shootTimer = e.isBoss ? 0.95 : (1.55 + Math.random() * 1.0);
         SFX.enemyShoot();
         const origin = e.group.position.clone().add(new THREE.Vector3(0, 1.45, 0));
@@ -2214,6 +2414,14 @@
             updateHud(); updateCsScorebar();
           }
         }
+      } else if (squadCmd === 'rush' && enemies.length > 0) {
+        const tgtE = enemies[idx % enemies.length];
+        tx = tgtE.group.position.x + (idx - 1) * 4.5;
+        tz = tgtE.group.position.z + 6.5;
+      } else if (squadCmd === 'help') {
+        const hOff = [[-2.8, 0.8], [2.8, 0.8], [0, 2.8]];
+        tx = playerPos.x + rightX * hOff[idx][0] - fwdX * hOff[idx][1];
+        tz = playerPos.z + rightZ * hOff[idx][0] - fwdZ * hOff[idx][1];
       } else {
         const offsets = [[-5.2, -1.8], [5.8, -1.2], [-8.0, 0.8]];
         const [sideO, backO] = offsets[idx];
@@ -2267,7 +2475,7 @@
           const wallD = mapData.customMapLoaded ? mapData.rayHitsWall(from, shotDir.normalize(), shotDist) : Infinity;
           if (wallD > shotDist - 0.5) {
             spawnTracer(from, to, idx === 0 ? 0x22d3ee : 0x38bdf8);
-            near.hp -= 19; totalDamage += 19; near.hitFlash = 0.1; drawEnemyHp(near);
+            near.hp -= 19; totalDamage += 19; recordStat(bot.name, 0, 19); near.hitFlash = 0.1; drawEnemyHp(near);
             if (near.hp <= 0) {
               handleEnemyHitFinish(near, false, false, `${bot.name} [ALLY]`, idx === 0 ? 'SMG' : 'AR');
               updateHud();
@@ -2403,6 +2611,9 @@
             break;
           }
         }
+      }
+      if (!hit && chronoDome.visible && b.mesh.position.distanceTo(chronoDome.position) < 2.75) {
+        spawnShards(b.mesh.position, 0x38bdf8); hit = true;
       }
       if (!hit && b.mesh.position.distanceTo(playerPos) < 0.85) {
         damagePlayer(b.dmg, b.origin); hit = true;

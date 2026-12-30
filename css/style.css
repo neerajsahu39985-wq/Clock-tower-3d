@@ -620,3 +620,73 @@ canvas { display: block; width: 100%; height: 100%; }
   padding: 8px 18px; font-size: 12px; font-weight: 900; color: #fff; letter-spacing: 0.8px;
   box-shadow: 0 0 20px rgba(239,68,68,0.65); pointer-events: none; white-space: nowrap;
 }
+
+/* === v7.0 GOD MODE CLASH SQUAD STYLES === */
+#squad-cmd-bar {
+  display: flex; gap: 4px; margin-top: 5px; pointer-events: auto;
+}
+.cmd-btn {
+  padding: 3px 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.22);
+  background: rgba(15,23,42,0.85); color: #cbd5e1;
+  font-size: 9px; font-weight: 900; cursor: pointer;
+}
+.cmd-btn.active {
+  background: #0284c7; border-color: #7dd3fc; color: #fff;
+  box-shadow: 0 0 8px rgba(56,189,248,0.5);
+}
+#btn-sb {
+  width: 36px; height: 36px; border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.22);
+  background: rgba(10,14,22,0.78); color: #fff;
+  font-size: 15px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+#btn-smoke {
+  right: 262px; bottom: 158px; width: 54px; height: 54px;
+  background: radial-gradient(circle at 30% 30%, #cbd5e1, #475569);
+  border-color: #f8fafc; font-size: 9px;
+}
+#btn-alok.skill-chrono {
+  background: radial-gradient(circle at 30% 30%, #38bdf8, #1d4ed8);
+  border-color: #bae6fd;
+}
+#btn-alok.skill-kelly {
+  background: radial-gradient(circle at 30% 30%, #fde047, #ea580c);
+  border-color: #fef08a;
+}
+.skill-btn {
+  border: none; background: transparent; color: #cbd5e1; font-size: 10px;
+  font-weight: 900; padding: 5px 9px; border-radius: 999px; cursor: pointer;
+}
+.skill-btn.active { background: #eab308; color: #0f172a; }
+#player-name-input {
+  width: 112px; padding: 6px 10px; border-radius: 999px;
+  border: 1.5px solid #38bdf8; background: rgba(15,23,42,0.88);
+  color: #fff; font-size: 12px; font-weight: 900; text-align: center;
+  text-transform: uppercase; outline: none; -webkit-user-select: text; user-select: text;
+}
+#sb-table-wrap, #end-sb-wrap {
+  width: min(520px, 92vw); max-height: 44vh; overflow-y: auto; margin-bottom: 10px;
+}
+.sb-table {
+  width: 100%; border-collapse: collapse; font-size: 11px; background: rgba(10,16,30,0.88);
+  border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.14);
+}
+.sb-table th {
+  background: rgba(255,184,36,0.18); color: #fde68a; padding: 6px 8px; text-align: left; font-weight: 900;
+}
+.sb-table td { padding: 5px 8px; border-top: 1px solid rgba(255,255,255,0.08); font-weight: 700; }
+.sb-row-ally td:first-child { color: #7dd3fc; }
+.sb-row-enemy td:first-child { color: #fda4af; }
+.sb-row-me { background: rgba(56,189,248,0.14); }
+.mvp-pill {
+  padding: 6px 18px; border-radius: 999px; margin-bottom: 10px;
+  background: linear-gradient(90deg, rgba(234,179,8,0.28), rgba(249,115,22,0.28));
+  border: 1.5px solid #facc15; color: #fef08a; font-size: 13px; font-weight: 900;
+  letter-spacing: 1px; box-shadow: 0 0 16px rgba(250,204,21,0.35);
+}
+#dmg-vignette.low-hp {
+  opacity: 0.55 !important;
+  animation: hpBeat 0.9s infinite alternate;
+}
+@keyframes hpBeat { from { opacity: 0.25; } to { opacity: 0.65; } }

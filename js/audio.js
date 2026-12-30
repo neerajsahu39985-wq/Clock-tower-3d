@@ -76,7 +76,11 @@
     startLobbyBgm,
     stopLobbyBgm,
     shoot(wpn) {
-      if (wpn === 'm1887') {
+      if (wpn === 'deagle') {
+        playNoise(0.16, 0.34, 980);
+        playTone(155, 42, 0.16, 'sawtooth', 0.28);
+        playTone(460, 120, 0.09, 'triangle', 0.16);
+      } else if (wpn === 'm1887') {
         playNoise(0.22, 0.36, 520);
         playTone(115, 32, 0.2, 'sawtooth', 0.28);
         playTone(290, 70, 0.12, 'square', 0.14);
@@ -155,6 +159,10 @@
       playTone(420, 260, 0.08, 'triangle', 0.12);
       setTimeout(() => playTone(620, 880, 0.1, 'triangle', 0.14), 220);
     },
-    step() { playNoise(0.045, 0.045, 380 + Math.random() * 140); }
+    step() { playNoise(0.045, 0.045, 380 + Math.random() * 140); },
+    smoke() { playNoise(0.75, 0.18, 1600); playTone(260, 120, 0.35, 'sine', 0.08); },
+    chrono() { playTone(320, 740, 0.32, 'sine', 0.18); setTimeout(() => playTone(640, 980, 0.28, 'triangle', 0.14), 80); },
+    dash() { playNoise(0.22, 0.2, 2400); playTone(420, 1180, 0.22, 'sawtooth', 0.14); },
+    radio() { playTone(1240, 1480, 0.06, 'square', 0.08); setTimeout(() => playTone(1480, 1240, 0.06, 'square', 0.07), 70); }
   };
 })();
