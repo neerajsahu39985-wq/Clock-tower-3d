@@ -466,3 +466,49 @@ canvas { display: block; width: 100%; height: 100%; }
   touch-action: manipulation !important; pointer-events: auto !important;
   position: relative; z-index: 10000; cursor: pointer;
 }
+
+/* Free Fire Red Crosshair Lock & Bloom */
+#crosshair.locked .ch-line {
+  background: #ff2233 !important;
+  box-shadow: 0 0 8px rgba(255,34,51,0.95) !important;
+}
+#crosshair.locked #ch-dot {
+  background: #ff2233 !important;
+  box-shadow: 0 0 10px #ff2233 !important;
+  transform: translate(-50%, -50%) scale(1.45);
+}
+#crosshair.bloom #ch-top    { transform: translate(-50%, -5px); }
+#crosshair.bloom #ch-bottom { transform: translate(-50%, 5px); }
+#crosshair.bloom #ch-left   { transform: translate(-5px, -50%); }
+#crosshair.bloom #ch-right  { transform: translate(5px, -50%); }
+
+/* Iconic Free Fire Red Headshot Damage Numbers */
+.dmg-pop {
+  color: #fff3b0 !important;
+  font-size: 20px !important;
+  text-shadow: 0 2px 6px rgba(0,0,0,0.95) !important;
+}
+.dmg-pop.hs {
+  color: #ff1e2d !important;
+  font-size: 32px !important;
+  font-weight: 900 !important;
+  text-shadow: 0 0 14px rgba(255,20,40,0.95), 0 2px 4px #000 !important;
+  letter-spacing: 0.5px;
+}
+
+/* Free Fire Kill Skull Pop */
+#kill-skull {
+  position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%) scale(0.5);
+  z-index: 35; pointer-events: none; opacity: 0; text-align: center;
+  transition: opacity 0.18s ease-out, transform 0.22s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+#kill-skull.show { opacity: 1; transform: translateX(-50%) scale(1.08); }
+#kill-skull .ks-icon {
+  font-size: 40px; line-height: 1;
+  filter: drop-shadow(0 0 14px rgba(255,34,51,0.95));
+}
+#kill-skull.hs .ks-icon { filter: drop-shadow(0 0 18px rgba(255,200,30,1)); }
+#kill-skull .ks-txt {
+  margin-top: 2px; font-size: 13px; font-weight: 900; letter-spacing: 1.5px;
+  color: #ffd43b; text-shadow: 0 2px 6px #000;
+}

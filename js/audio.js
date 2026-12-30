@@ -77,7 +77,16 @@
     },
     enemyShoot() { playNoise(0.07, 0.06, 900); playTone(120, 48, 0.07, 'square', 0.04); },
     hit() { playTone(620, 260, 0.06, 'triangle', 0.11); },
-    headshot() { playTone(1180, 1780, 0.11, 'sine', 0.22); playTone(210, 75, 0.16, 'triangle', 0.18); },
+    headshot() {
+      playNoise(0.055, 0.22, 3400);
+      playTone(1750, 2650, 0.12, 'sine', 0.24);
+      setTimeout(() => playTone(2200, 1850, 0.16, 'triangle', 0.18), 45);
+      playTone(190, 65, 0.16, 'triangle', 0.20);
+    },
+    knock() {
+      playTone(340, 140, 0.18, 'sawtooth', 0.16);
+      setTimeout(() => playTone(520, 390, 0.14, 'triangle', 0.14), 60);
+    },
     kill() { playTone(520, 780, 0.14, 'triangle', 0.16); setTimeout(() => playTone(780, 1040, 0.18, 'sine', 0.14), 70); },
     gloo() { playTone(280, 95, 0.34, 'sawtooth', 0.18); playTone(960, 1650, 0.26, 'sine', 0.15); playNoise(0.28, 0.14, 2400); },
     med() { playTone(440, 660, 0.22, 'sine', 0.13); setTimeout(() => playTone(660, 880, 0.28, 'sine', 0.13), 120); setTimeout(() => playTone(880, 1180, 0.35, 'sine', 0.15), 250); },

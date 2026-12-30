@@ -176,7 +176,7 @@
   let playerVy = 0, onGround = true;
   let hp = 200, maxHp = 200, glooLeft = 5, medLeft = 4, nadeLeft = 3, medTimer = 0;
   let screenShake = 0, streakCount = 0, streakTimer = 0;
-  let lootBoxes = [], grenades = [], shockwaves = [], shells = [], stepTimer = 0;
+  let lootBoxes = [], grenades = [], shockwaves = [], shells = [], fallingCorpses = [], stepTimer = 0, slowMoTimer = 0, aimDragUp = 0;
   let alokActive = 0, alokCooldown = 0;
   let scoped = false, tppMode = true, heroWalkPhase = 0;
   let csRound = 1, csYouWins = 0, csEnemyWins = 0, csCash = 500, csShopOpen = false;
@@ -406,10 +406,65 @@
   function popDamage(amount, isHs) {
     const el = document.createElement('div');
     el.className = 'dmg-pop' + (isHs ? ' hs' : '');
-    el.textContent = isHs ? `${amount} HEADSHOT!` : `${amount}`;
-    el.style.marginLeft = ((Math.random() - 0.5) * 44) + 'px';
+    el.textContent = isHs ? `💀 ${amount}` : `${amount}`;
+    el.style.marginLeft = ((Math.random() - 0.5) * 52) + 'px';
+    el.style.marginTop = ((Math.random() - 0.5) * 24) + 'px';
     $('fx-layer').appendChild(el);
-    setTimeout(() => el.remove(), 660);
+    setTimeout(() => el.remove(), 680);
+  }
+  function popKillSkull(cnt, isHs) {
+    const ks = $('kill-skull');
+    if (!ks) return;
+    const labels = ['', '1 KILL', 'DOUBLE KILL!', 'TRIPLE KILL!', '👑 ACE! QUADRA!'];
+    $('ks-txt').textContent = (isHs ? 'HEADSHOT • ' : '') + (labels[Math.min(4, cnt)] || `${cnt} KILLS`);
+    ks.classList.toggle('hs', !!isHs);
+    ks.classList.add('show');
+    clearTimeout(popKillSkull._t);
+    popKillSkull._t = setTimeout(() => ks.classList.remove('show'), 1400);
+  }
+  function spawnFallingCorpse(grp) {
+    fallingCorpses.push({ group: grp, fall: 0, life: 2.3 });
+  }
+  function handleEnemyHitFinish(e, isHs, isPlayer, killerName, wpnName) {
+    const standingOthers = enemies.filter((x) => x !== e && !x.knocked).length;
+    if (!e.knocked && standingOthers > 0) {
+      e.knocked = true;
+      e.hp = 55; e.maxHp = 55;
+      e.group.scale.y *= 0.62;
+      drawEnemyHp(e);
+      SFX.knock();
+      pushKillFeed(killerName, 'KNOCKED ENEMY', wpnName, isHs);
+      if (isPlayer) showToast('KNOCKED! FINISH HIM!');
+      return;
+    }
+    kills++; addCoins(isHs ? 40 : 25); addRP(isHs ? 15 : 10);
+    SFX.kill();
+    pushKillFeed(killerName, 'ENEMY', wpnName, isHs);
+    if (isPlayer) {
+      registerKillStreak(isHs);
+      registerCsKillBonus(true);
+      popKillSkull(csRoundKills, isHs);
+    } else {
+      registerCsKillBonus(false);
+    }
+    spawnLootBox(e.group.position.x, e.group.position.z);
+    spawnShards(e.group.position.clone().add(new THREE.Vector3(0, 1.1, 0)), isHs ? 0xffd43b : 0xff2233);
+    spawnFallingCorpse(e.group);
+    enemies = enemies.filter((x) => x !== e);
+
+    const stillStanding = enemies.some((x) => !x.knocked);
+    if (!stillStanding && enemies.length > 0) {
+      enemies.forEach((k) => {
+        kills++; addCoins(20);
+        spawnFallingCorpse(k.group);
+      });
+      enemies = [];
+    }
+    updateCsScorebar();
+    if (enemies.length === 0) {
+      slowMoTimer = 0.68;
+      setTimeout(() => { if (playing) onAllEnemiesCleared(); }, 720);
+    }
   }
   function flashHitmarker(isHs) {
     const hm = $('hitmarker');
@@ -828,18 +883,15 @@
       dmgTotals.forEach((dmg, e) => {
         const isHs = !!hsFlags.get(e);
         if (isHs) headshots++;
-        e.hp -= dmg; totalDamage += dmg; e.hitFlash = 0.12;
+        e.hp -= dmg; totalDamage += dmg; e.hitFlash = 0.14; e.flinch = 0.16;
         popDamage(dmg, isHs);
         drawEnemyHp(e);
+        crosshair.classList.add('bloom');
+        clearTimeout(crosshair._bt);
+        crosshair._bt = setTimeout(() => crosshair.classList.remove('bloom'), 95);
         if (e.hp <= 0) {
-          kills++; addCoins(isHs ? 40 : 25); addRP(isHs ? 15 : 10); SFX.kill(); registerKillStreak(isHs); pushKillFeed('YOU', e.isBoss ? 'BOSS' : (e.isZombie ? 'ZOMBIE' : 'SOLDIER'), w.name, isHs);
-          spawnLootBox(e.group.position.x, e.group.position.z);
-          spawnShards(e.group.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xff2233);
-          scene.remove(e.group);
-          enemies = enemies.filter((x) => x !== e);
-          if (enemies.length === 0) {
-            onAllEnemiesCleared();
-          }
+          screenShake = Math.max(screenShake, isHs ? 0.22 : 0.13);
+          handleEnemyHitFinish(e, isHs, true, 'YOU', w.name);
         }
       });
       updateHud();
@@ -918,6 +970,7 @@
     shockwaves.forEach((sw) => scene.remove(sw.mesh));
     bossFireballs.forEach((fb) => scene.remove(fb.mesh)); bossFireballs = [];
     shells.forEach((sh) => scene.remove(sh.mesh)); shells = [];
+    fallingCorpses.forEach((c) => scene.remove(c.group)); fallingCorpses = []; slowMoTimer = 0;
     lootBoxes = []; grenades = []; shockwaves = [];
     enemies = []; glooWalls = []; tracers = []; enemyBullets = []; shards = [];
   }
@@ -1173,7 +1226,7 @@
     for (const t of e.changedTouches) if (t.identifier === lookTouchId) {
       const dx = t.clientX - lastLookX, dy = t.clientY - lastLookY;
       lastLookX = t.clientX; lastLookY = t.clientY;
-      yaw -= dx * sens; pitch = Math.max(-0.82, Math.min(0.85, pitch - dy * sens * 0.85));
+      yaw -= dx * sens; pitch = Math.max(-0.82, Math.min(0.85, pitch - dy * sens * 0.85)); if (dy < -1.5) aimDragUp = Math.min(0.35, aimDragUp + (-dy) * 0.012);
     }
   }, { passive: true });
   function endLook(e) { for (const t of e.changedTouches) if (t.identifier === lookTouchId) lookTouchId = null; }
@@ -1244,7 +1297,10 @@
   let prev = performance.now();
   function animate(now) {
     requestAnimationFrame(animate);
-    const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+    const rawDt = Math.min(0.05, (now - prev) / 1000); prev = now;
+    if (slowMoTimer > 0) slowMoTimer = Math.max(0, slowMoTimer - rawDt);
+    const dt = slowMoTimer > 0 ? rawDt * 0.28 : rawDt;
+    aimDragUp = Math.max(0, aimDragUp - rawDt * 1.4);
 
     const rp = mapData.rainGeo.attributes.position.array;
     for (let i = 0; i < mapData.RAIN_CNT; i++) { rp[i * 3 + 1] -= 22 * dt; if (rp[i * 3 + 1] < 0) rp[i * 3 + 1] = 30; }
@@ -1457,6 +1513,39 @@
     }
 
     // FPP vs TPP Over-The-Shoulder Camera + Animated Hero
+    // Free Fire Default Aim-Assist (Magnetic Lock-On + Drag Headshot + Red Crosshair!)
+    let lockedEnemy = null;
+    if (playing && !csShopOpen && enemies.length > 0) {
+      const camDir = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).normalize();
+      let bestDot = 0.986; // ~9.5 degree lock-on cone
+      for (let i = 0; i < enemies.length; i++) {
+        const e = enemies[i];
+        const aimY = e.knocked ? 0.55 : (aimDragUp > 0.04 ? 1.72 : 1.24);
+        const toE = new THREE.Vector3(e.group.position.x - playerPos.x, (e.group.position.y + aimY) - playerPos.y, e.group.position.z - playerPos.z);
+        const distE = toE.length();
+        if (distE > 58 || distE < 1.2) continue;
+        const dot = camDir.dot(toE.normalize());
+        if (dot > bestDot) { bestDot = dot; lockedEnemy = e; }
+      }
+      crosshair.classList.toggle('locked', !!lockedEnemy);
+      if (lockedEnemy && (isFiring || bestDot > 0.992)) {
+        const targetAimY = lockedEnemy.knocked ? 0.55 : (aimDragUp > 0.04 ? 1.74 : 1.25);
+        const dxA = lockedEnemy.group.position.x - playerPos.x;
+        const dyA = (lockedEnemy.group.position.y + targetAimY) - playerPos.y;
+        const dzA = lockedEnemy.group.position.z - playerPos.z;
+        const targetYaw = Math.atan2(-dxA, -dzA);
+        const targetPitch = Math.atan2(dyA, Math.hypot(dxA, dzA));
+        let dYaw = targetYaw - yaw;
+        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+        const pull = isFiring ? Math.min(1, dt * 11) : Math.min(1, dt * 5.5);
+        yaw += dYaw * pull;
+        pitch += (targetPitch - pitch) * pull;
+      }
+    } else {
+      crosshair.classList.remove('locked');
+    }
+
     camera.rotation.order = 'YXZ';
     camera.rotation.y = yaw;
     camera.rotation.x = pitch + recoilKick * 0.75;
@@ -1516,7 +1605,26 @@
       camera.position.copy(playerPos);
     }
 
+    // Animate Ragdoll Falling Corpses
+    for (let i = fallingCorpses.length - 1; i >= 0; i--) {
+      const c = fallingCorpses[i];
+      c.fall = Math.min(1, c.fall + dt * 2.5);
+      c.group.rotation.x = -c.fall * 1.48;
+      c.life -= dt;
+      if (c.life <= 0) { scene.remove(c.group); fallingCorpses.splice(i, 1); }
+    }
+
     for (const e of enemies) {
+      if (e.knocked) {
+        e.group.rotation.x = 0.25;
+        continue;
+      }
+      if (e.flinch > 0) {
+        e.flinch = Math.max(0, e.flinch - dt);
+        e.group.rotation.x = -e.flinch * 1.9;
+      } else {
+        e.group.rotation.x = 0;
+      }
       if (e.mixer) e.mixer.update(dt);
       const toP = new THREE.Vector3(playerPos.x - e.group.position.x, 0, playerPos.z - e.group.position.z);
       const dist = toP.length(); e.group.lookAt(playerPos.x, e.group.position.y, playerPos.z);
