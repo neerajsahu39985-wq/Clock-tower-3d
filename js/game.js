@@ -2374,19 +2374,28 @@
           playerHero.limbs.armL.rotation.z = 0; playerHero.limbs.armR.rotation.z = 0;
           $('btn-emote').classList.remove('dancing');
         }
-      } else if (mag > 0.1) {
-        heroWalkPhase += dt * spd * 1.15;
+      } else {
+        if (mag > 0.1) heroWalkPhase += dt * spd * (isSprinting ? 1.28 : 1.05);
         if (playerHero.kellyLoaded && playerHero.rig) {
-          window.ModelLoader.updateProceduralRig(playerHero.rig, heroWalkPhase, false);
-        } else {
+          let pState = 'idle';
+          if (playerKnocked) pState = 'knocked';
+          else if (!onGround && !parachuting) pState = 'jump';
+          else if (medTimer > 0) pState = 'medkit';
+          else if (reloadTimer > 0) pState = 'reload';
+          else if (crouching) pState = mag > 0.1 ? 'crouchWalk' : 'crouch';
+          else if (mag > 0.1) pState = isSprinting ? 'sprint' : 'walk';
+          window.ModelLoader.updateCharacterAnim(playerHero.rig, {
+            state: pState, phase: heroWalkPhase, now: now * 0.001, dt,
+            isPistol: curWpnKey === 'deagle',
+            isFiring: isFiring && csFreezeTimer <= 0 && !playerKnocked,
+            recoil: recoilKick, pitch,
+            reloadProg: reloadDur > 0 ? Math.max(0, 1 - reloadTimer / reloadDur) : 0
+          });
+        } else if (mag > 0.1) {
           const hs = Math.sin(heroWalkPhase) * 0.58;
           playerHero.limbs.legL.rotation.x = hs;
           playerHero.limbs.legR.rotation.x = -hs;
           playerHero.limbs.armL.rotation.x = -hs * 0.65;
-        }
-      } else {
-        if (playerHero.kellyLoaded && playerHero.rig) {
-          window.ModelLoader.updateProceduralIdle(playerHero.rig, now * 0.001);
         } else {
           playerHero.limbs.legL.rotation.x *= 0.8;
           playerHero.limbs.legR.rotation.x *= 0.8;
@@ -2448,7 +2457,9 @@
         if (e.hp <= 0) { handleEnemyHitFinish(e, false, false, 'SAFE ZONE', 'ZONE'); continue; }
       }
       if (e.knocked) {
-        e.group.rotation.x = 0.25;
+        e.group.scale.y = 1;
+        e.group.rotation.x = 0;
+        if (e.rig) window.ModelLoader.updateCharacterAnim(e.rig, { state: 'knocked', now: now * 0.001, dt });
         e.bleedTimer = (e.bleedTimer === undefined ? 14 : e.bleedTimer - dt);
         if (e.bleedTimer <= 0) { handleEnemyHitFinish(e, false, false, 'BLEED OUT', 'ZONE'); }
         continue;
@@ -2543,7 +2554,11 @@
         SFX.enemyStep(st.pan, st.vol * 0.8);
       }
       if (e.rig) {
-        window.ModelLoader.updateProceduralRig(e.rig, e.walkPhase, e.isBoss);
+        const enState = dist > 11 ? 'sprint' : 'walk';
+        window.ModelLoader.updateCharacterAnim(e.rig, {
+          state: enState, phase: e.walkPhase, now: now * 0.001, dt,
+          isFiring: e.shootTimer < 0.22, recoil: e.shootTimer < 0.14 ? 0.08 : 0
+        });
       } else if (e.limbs) {
         const sw = Math.sin(e.walkPhase) * 0.55;
         e.limbs.legL.rotation.x = sw;
@@ -2576,7 +2591,8 @@
       if (!bot.group.visible) return;
       if (bot.marker) bot.marker.rotation.y += dt * 2.6;
       if (bot.knocked) {
-        bot.group.rotation.x = 0.28;
+        bot.group.scale.y = 1; bot.group.rotation.x = 0;
+        if (bot.rig) window.ModelLoader.updateCharacterAnim(bot.rig, { state: 'knocked', now: now * 0.001, dt });
         if (bot.allyRing) {
           const p = 1 + Math.sin(now * 0.012) * 0.22;
           bot.allyRing.scale.set(p, p, 1);
@@ -2658,14 +2674,14 @@
         }
         bot.walkPhase += dt * bSpd * 1.8;
         if (bot.mixer) bot.mixer.update(dt);
-        else if (bot.rig) window.ModelLoader.updateProceduralRig(bot.rig, bot.walkPhase, false);
+        else if (bot.rig) window.ModelLoader.updateCharacterAnim(bot.rig, { state: d > 6 ? 'sprint' : 'walk', phase: bot.walkPhase, now: now * 0.001 + idx, dt, isFiring: bot.shootTimer < 0.18 });
         else if (bot.limbs) {
           const sw = Math.sin(bot.walkPhase) * 0.52;
           bot.limbs.legL.rotation.x = sw; bot.limbs.legR.rotation.x = -sw;
           bot.limbs.armL.rotation.x = -sw * 0.6;
         }
       } else if (bot.rig) {
-        window.ModelLoader.updateProceduralIdle(bot.rig, now * 0.001 + idx);
+        window.ModelLoader.updateCharacterAnim(bot.rig, { state: 'idle', now: now * 0.001 + idx, dt, isFiring: bot.shootTimer < 0.18 });
       }
 
       if (mapData.customMapLoaded) {

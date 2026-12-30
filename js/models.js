@@ -23,13 +23,22 @@
     const bones = {};
     const matchers = [
       ['hips', /hips/i],
-      ['spine', /spine($|_|\d)/i],
+      ['spine', /spine($|_0?2$)/i],
+      ['spine1', /spine1/i],
+      ['spine2', /spine2/i],
+      ['neck', /neck/i],
+      ['head', /head($|_0?6$)/i],
+      ['leftShoulder', /left.*shoulder/i],
+      ['rightShoulder', /right.*shoulder/i],
       ['leftUpLeg', /left.*upleg/i],
       ['leftLeg', /left.*(?<!up)leg/i],
+      ['leftFoot', /left.*foot/i],
       ['rightUpLeg', /right.*upleg/i],
       ['rightLeg', /right.*(?<!up)leg/i],
+      ['rightFoot', /right.*foot/i],
       ['leftArm', /left.*(?<!fore)arm/i],
       ['leftForeArm', /left.*forearm/i],
+      ['leftHand', /left.*hand($|_\d+$)/i],
       ['rightArm', /right.*(?<!fore)arm/i],
       ['rightForeArm', /right.*forearm/i],
       ['rightHand', /right.*hand($|_\d+$)/i]
@@ -54,14 +63,16 @@
   const _axY = new THREE.Vector3(0, 1, 0);
   const _axZ = new THREE.Vector3(0, 0, 1);
   const _q1 = new THREE.Quaternion();
-  const _q2 = new THREE.Quaternion();
+  const _qTarget = new THREE.Quaternion();
 
-  function setBoneDelta(b, dx, dy, dz) {
+  function setBoneDelta(b, dx, dy, dz, blend = 1) {
     if (!b) return;
-    b.node.quaternion.copy(b.baseQ);
-    if (dx) { _q1.setFromAxisAngle(_axX, dx); b.node.quaternion.multiply(_q1); }
-    if (dy) { _q2.setFromAxisAngle(_axY, dy); b.node.quaternion.multiply(_q2); }
-    if (dz) { _q1.setFromAxisAngle(_axZ, dz); b.node.quaternion.multiply(_q1); }
+    _qTarget.copy(b.baseQ);
+    if (dx) { _q1.setFromAxisAngle(_axX, dx); _qTarget.multiply(_q1); }
+    if (dy) { _q1.setFromAxisAngle(_axY, dy); _qTarget.multiply(_q1); }
+    if (dz) { _q1.setFromAxisAngle(_axZ, dz); _qTarget.multiply(_q1); }
+    if (blend >= 0.99) b.node.quaternion.copy(_qTarget);
+    else b.node.quaternion.slerp(_qTarget, blend);
   }
 
   window.ModelLoader = {
@@ -111,6 +122,141 @@
       setBoneDelta(rig.rightForeArm, 0, 0, 0.78);
       setBoneDelta(rig.spine, 0.05 + br, 0, 0);
       if (rig.hips) rig.hips.node.position.y = rig.hips.basePos.y;
+    },
+
+    // Full Real-Free-Fire 9-State Smooth Slerp Character Animation Engine!
+    // States: 'idle', 'walk', 'sprint', 'crouch', 'crouchWalk', 'jump', 'reload', 'medkit', 'knocked'
+    updateCharacterAnim(rig, cfg) {
+      if (!rig) return;
+      const state = cfg.state || 'idle';
+      const phase = cfg.phase || 0;
+      const now = cfg.now || 0;
+      const dt = cfg.dt || 0.016;
+      const isPistol = !!cfg.isPistol;
+      const isFiring = !!cfg.isFiring;
+      const recoil = cfg.recoil || 0;
+      const pitch = Math.max(-0.55, Math.min(0.55, cfg.pitch || 0));
+      const reloadProg = cfg.reloadProg || 0;
+      const blend = Math.min(1, dt * 14);
+      const hipUnit = (rig.hips && rig.hips.basePos.y > 10) ? 100 : 1;
+      const s = Math.sin(phase);
+      const c = Math.cos(phase);
+      const br = Math.sin(now * 2.4) * 0.025;
+
+      // Default neutral neck/head/shoulders
+      let hipsYOff = 0, hipsRotX = 0, hipsRotY = 0;
+      let spX = 0.06, sp1X = 0.04, sp2X = -pitch * 0.45, sp2Y = 0;
+      let headX = -pitch * 0.35, headY = 0;
+      let lUpX = 0.05, lUpZ = -0.04, lLegX = -0.1, lFootX = 0.05;
+      let rUpX = -0.05, rUpZ = 0.04, rLegX = -0.1, rFootX = 0.05;
+
+      // Two-handed Rifle Grip (default) vs Weaver Pistol Grip (Desert Eagle)
+      let lArmX = isPistol ? 0.85 : 0.72, lArmY = isPistol ? 0.45 : 0.52, lArmZ = isPistol ? -0.35 : -0.45;
+      let lForeX = 0.15, lForeZ = isPistol ? -0.85 : -1.08;
+      let rArmX = isPistol ? 0.92 : 0.78, rArmY = isPistol ? -0.12 : -0.18, rArmZ = isPistol ? 0.25 : 0.42;
+      let rForeX = 0.1, rForeZ = isPistol ? 0.35 : 0.82;
+
+      if (state === 'knocked') {
+        // Real FF Knockdown: drop onto knees & prop up on arms, slight crawl sway
+        hipsYOff = -0.44 * hipUnit;
+        hipsRotX = 0.48;
+        spX = 0.35; sp1X = 0.22; sp2X = -0.18; headX = -0.32;
+        lUpX = 1.15; lLegX = -1.75; lFootX = 0.4;
+        rUpX = 0.95; rLegX = -1.65; rFootX = 0.4;
+        const cw = Math.sin(now * 3.8) * 0.12;
+        lArmX = 0.95 + cw; lArmZ = -0.3; lForeZ = -0.35;
+        rArmX = 0.95 - cw; rArmZ = 0.3; rForeZ = 0.35;
+      } else if (state === 'jump') {
+        // Real FF Mid-Air Athletic Jump Tuck
+        hipsYOff = 0.08 * hipUnit;
+        spX = 0.16; sp1X = 0.08;
+        lUpX = 0.82; lLegX = -1.15; lFootX = -0.32;
+        rUpX = 0.38; rLegX = -0.72; rFootX = -0.25;
+        lArmX = 0.55; lArmZ = -0.68; lForeZ = -0.92;
+        rArmX = 0.62; rArmZ = 0.55; rForeZ = 0.78;
+      } else if (state === 'crouch' || state === 'crouchWalk') {
+        // Real FF Tactical Crouch (Sit-Up Gloo / Cover Stance)
+        const walkAmp = state === 'crouchWalk' ? 1 : 0;
+        hipsYOff = (-0.34 + Math.abs(c) * 0.03 * walkAmp) * hipUnit;
+        spX = 0.28; sp1X = 0.16; sp2X = -0.18 - pitch * 0.4; headX = -0.16 - pitch * 0.3;
+        lUpX = 0.92 + s * 0.36 * walkAmp; lLegX = -1.42 - Math.max(0, s) * 0.32 * walkAmp; lFootX = 0.42;
+        rUpX = 0.78 - s * 0.36 * walkAmp; rLegX = -1.32 - Math.max(0, -s) * 0.32 * walkAmp; rFootX = 0.42;
+      } else if (state === 'sprint') {
+        // Iconic Free Fire Full-Speed Forward-Lean Sprint (Kelly Dash style!)
+        hipsYOff = (Math.abs(c) * 0.068 - 0.03) * hipUnit;
+        hipsRotY = -s * 0.16;
+        spX = 0.26; sp1X = 0.16; sp2X = 0.04; sp2Y = s * 0.18;
+        headX = -0.22;
+        lUpX = s * 0.96; lLegX = -(0.28 + Math.max(0, Math.sin(phase + 0.5)) * 1.12); lFootX = Math.sin(phase - 0.4) * 0.38;
+        rUpX = -s * 0.96; rLegX = -(0.28 + Math.max(0, Math.sin(phase + Math.PI + 0.5)) * 1.12); rFootX = Math.sin(phase + Math.PI - 0.4) * 0.38;
+        if (!isFiring) {
+          // Carry rifle diagonally across chest while sprinting!
+          lArmX = 0.65 + s * 0.38; lArmY = 0.42; lArmZ = -0.45; lForeZ = -1.15;
+          rArmX = 0.58 - s * 0.22; rArmY = -0.28; rArmZ = 0.52; rForeZ = 1.05;
+        }
+      } else if (state === 'walk') {
+        // Tactical Combat Jog (Steady upper body aiming + athletic stride)
+        hipsYOff = (Math.abs(c) * 0.042) * hipUnit;
+        hipsRotY = -s * 0.09;
+        spX = 0.14; sp1X = 0.08; sp2Y = s * 0.09;
+        lUpX = s * 0.68; lLegX = -(0.18 + Math.max(0, Math.sin(phase + 0.55)) * 0.84); lFootX = Math.sin(phase - 0.35) * 0.28;
+        rUpX = -s * 0.68; rLegX = -(0.18 + Math.max(0, Math.sin(phase + Math.PI + 0.55)) * 0.84); rFootX = Math.sin(phase + Math.PI - 0.35) * 0.28;
+      } else {
+        // Athletic Free Fire Combat Idle with breathing & subtle scan
+        spX = 0.06 + br; sp1X = 0.04 + br;
+        headY = Math.sin(now * 0.9) * 0.08;
+        lUpX = 0.12; lLegX = -0.18; lFootX = 0.06;
+        rUpX = -0.08; rLegX = -0.14; rFootX = 0.08;
+      }
+
+      // Overlay Real Two-Handed Magazine Reload Animation!
+      if (state === 'reload') {
+        const rp = Math.sin(reloadProg * Math.PI);
+        rArmX = 0.82; rArmY = -0.35; rArmZ = 0.52; rForeZ = 1.12;
+        lArmX = 0.42 + rp * 0.55; lArmY = 0.25 + rp * 0.45; lArmZ = -0.35 - (1 - rp) * 0.35; lForeZ = -0.65 - rp * 0.65;
+        sp2Y = -0.12 * rp;
+      } else if (state === 'medkit') {
+        // Kneeling Medkit Bandage Wrap Animation!
+        hipsYOff = -0.36 * hipUnit;
+        spX = 0.34; sp1X = 0.18; headX = 0.24;
+        lUpX = 0.96; lLegX = -1.5; rUpX = 0.86; rLegX = -1.45;
+        const wrap = Math.sin(now * 10.5) * 0.28;
+        lArmX = 0.95 + wrap; lArmY = 0.45; lArmZ = -0.35; lForeZ = -1.25;
+        rArmX = 0.95 - wrap; rArmY = -0.45; rArmZ = 0.35; rForeZ = 1.25;
+      }
+
+      // Firing Recoil Kickback on Upper Body & Arms!
+      if (isFiring || recoil > 0.005) {
+        const kick = Math.min(0.28, recoil * 2.6 + (isFiring ? 0.05 : 0));
+        sp2X -= kick * 0.45;
+        rArmX += kick * 0.85;
+        lArmX += kick * 0.65;
+      }
+
+      // Apply all 17 Mixamo bones smoothly via Slerp!
+      if (rig.hips) {
+        rig.hips.node.position.y += ((rig.hips.basePos.y + hipsYOff) - rig.hips.node.position.y) * blend;
+        setBoneDelta(rig.hips, hipsRotX, hipsRotY, 0, blend);
+      }
+      setBoneDelta(rig.spine, spX, 0, 0, blend);
+      setBoneDelta(rig.spine1, sp1X, 0, 0, blend);
+      setBoneDelta(rig.spine2, sp2X, sp2Y, 0, blend);
+      setBoneDelta(rig.neck, headX * 0.35, headY * 0.35, 0, blend);
+      setBoneDelta(rig.head, headX * 0.65, headY * 0.65, 0, blend);
+
+      setBoneDelta(rig.leftShoulder, 0, 0, -0.06, blend);
+      setBoneDelta(rig.rightShoulder, 0, 0, 0.06, blend);
+      setBoneDelta(rig.leftArm, lArmX, lArmY, lArmZ, blend);
+      setBoneDelta(rig.leftForeArm, lForeX, 0, lForeZ, blend);
+      setBoneDelta(rig.rightArm, rArmX, rArmY, rArmZ, blend);
+      setBoneDelta(rig.rightForeArm, rForeX, 0, rForeZ, blend);
+
+      setBoneDelta(rig.leftUpLeg, lUpX, 0, lUpZ, blend);
+      setBoneDelta(rig.leftLeg, lLegX, 0, 0, blend);
+      setBoneDelta(rig.leftFoot, lFootX, 0, 0, blend);
+      setBoneDelta(rig.rightUpLeg, rUpX, 0, rUpZ, blend);
+      setBoneDelta(rig.rightLeg, rLegX, 0, 0, blend);
+      setBoneDelta(rig.rightFoot, rFootX, 0, 0, blend);
     },
 
     buildEnemyVisual(isBoss, isZombie = false) {
