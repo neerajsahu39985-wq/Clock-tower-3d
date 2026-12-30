@@ -979,7 +979,9 @@
       card.className = 'shop-card';
       const afford = csCash >= it.price;
       card.innerHTML = `<div class="sc-name">${it.name}</div><div style="font-size:10px;color:#94a3b8;margin:2px 0 6px;">${it.desc}</div><button class="sc-btn" ${afford ? '' : 'style="opacity:0.45;"'}>$${it.price}</button>`;
-      card.querySelector('button').onclick = () => {
+      const buyBtn = card.querySelector('button');
+      const doBuy = (e) => {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
         SFX.ensure();
         if (csCash < it.price) { showToast('CASH KAM HAI!'); return; }
         csCash -= it.price;
@@ -989,6 +991,8 @@
         renderCsShop();
         showToast(`${it.name} BOUGHT!`);
       };
+      buyBtn.addEventListener('touchstart', doBuy, { passive: false });
+      buyBtn.addEventListener('click', doBuy);
       grid.appendChild(card);
     });
   }
@@ -1017,6 +1021,7 @@
     updateCsScorebar();
     updateHud();
     renderCsShop();
+    touchLayer.style.display = 'none';
     $('cs-shop-modal').style.display = 'flex';
   }
 
@@ -1036,12 +1041,17 @@
     setTimeout(() => { if (playing) startClashRound(); }, 1300);
   }
 
-  $('btn-cs-ready').addEventListener('click', () => {
+  function closeCsShopAndFight(e) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    if (!csShopOpen) return;
     SFX.ensure();
     csShopOpen = false;
     $('cs-shop-modal').style.display = 'none';
+    touchLayer.style.display = 'block';
     showToast(`CLASH SQUAD ROUND ${csRound} — FIGHT!`);
-  });
+  }
+  $('btn-cs-ready').addEventListener('touchstart', closeCsShopAndFight, { passive: false });
+  $('btn-cs-ready').addEventListener('click', closeCsShopAndFight);
 
   function onAllEnemiesCleared() {
     if (gameMode === 'clash') { onClashRoundEnd(true); return; }
