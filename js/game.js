@@ -1453,6 +1453,9 @@
     SFX.stopLobbyBgm();
     csShopOpen = false;
     csFreezeTimer = 2.4;
+    booyahCamTimer = 0;
+    camera.up.set(0, 1, 0);
+    camera.rotation.set(0, yaw, 0, 'YXZ');
     csLastFreezeSec = 4;
     allies.forEach((b) => {
       window.ModelLoader.upgradeTeammateModel(b);
@@ -1825,7 +1828,7 @@
       const a = now * 0.00024;
       camera.fov = 72; camera.updateProjectionMatrix();
       camera.position.set(Math.sin(a) * 26, 10.5, Math.cos(a) * 26 - 4);
-      camera.lookAt(0, 8, -22); gunGroup.visible = false; playerHero.group.visible = false;
+      camera.up.set(0, 1, 0); camera.lookAt(0, 8, -22); gunGroup.visible = false; playerHero.group.visible = false;
       allies.forEach((b) => { b.group.visible = false; });
       zoneMesh.scale.set(zoneRadius, 1, zoneRadius);
       renderer.render(scene, camera); return;
@@ -2162,9 +2165,9 @@
       crosshair.classList.remove('locked');
     }
 
+    camera.up.set(0, 1, 0);
     camera.rotation.order = 'YXZ';
-    camera.rotation.y = yaw;
-    camera.rotation.x = pitch + recoilKick * 0.75;
+    camera.rotation.set(pitch + recoilKick * 0.75, yaw, 0, 'YXZ');
     if ((tppMode || inJeep || parachuting || emoteTimer > 0) && !scoped) {
       playerHero.group.position.set(playerPos.x, playerPos.y - (crouching ? 1.08 : 1.72), playerPos.z);
       playerHero.group.rotation.y = yaw;
