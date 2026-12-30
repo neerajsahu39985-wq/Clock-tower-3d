@@ -238,6 +238,30 @@
           if (!n || Math.abs(n.y) < 0.55) return true;
         }
         return false;
+      },
+      // Fast 3D bullet & TPP camera raycast against building walls only (returns hit distance or Infinity)
+      rayHitsWall(origin, dir, maxDist = 90) {
+        if (!this.customMapLoaded || this.wallMeshes.length === 0) return Infinity;
+        const endX = origin.x + dir.x * maxDist;
+        const endZ = origin.z + dir.z * maxDist;
+        const minRX = Math.min(origin.x, endX) - 1.5;
+        const maxRX = Math.max(origin.x, endX) + 1.5;
+        const minRZ = Math.min(origin.z, endZ) - 1.5;
+        const maxRZ = Math.max(origin.z, endZ) + 1.5;
+        const candidates = [];
+        for (let i = 0; i < this.wallMeshes.length; i++) {
+          const m = this.wallMeshes[i];
+          const b = m.userData.box2D;
+          if (!b || !(b.maxX < minRX || b.minX > maxRX || b.maxZ < minRZ || b.minZ > maxRZ)) {
+            candidates.push(m);
+          }
+        }
+        if (candidates.length === 0) return Infinity;
+        _wRay.set(origin, dir);
+        _wRay.near = 0.25;
+        _wRay.far = maxDist;
+        const hits = _wRay.intersectObjects(candidates, false);
+        return hits.length > 0 ? hits[0].distance : Infinity;
       }
     };
 
@@ -321,15 +345,25 @@
           scene.add(root);
           mapObj.customMapLoaded = true;
           console.log('[Real 3D Map Loaded] models/map.glb | scale=' + scale.toFixed(2) + ' | meshes=' + mapObj.customMapMeshes.length);
+          if (window.updateLoadProgress) window.updateLoadProgress(100, 'Clock Tower Ready!');
+          if (window.onMapReady) window.onMapReady();
           const toast = document.getElementById('banner-toast');
           if (toast) {
             toast.textContent = 'REAL CLOCK TOWER 3D LOADED!';
             toast.style.opacity = '1';
-            setTimeout(() => { toast.style.opacity = '0'; }, 2800);
+            setTimeout(() => { toast.style.opacity = '0'; }, 2400);
           }
         },
-        undefined,
-        () => { /* No models/map.glb yet — built-in Bermuda Clock Tower stays active */ }
+        (xhr) => {
+          if (xhr && xhr.total > 0 && window.updateLoadProgress) {
+            const p = Math.min(92, 18 + Math.round((xhr.loaded / xhr.total) * 74));
+            window.updateLoadProgress(p, 'Loading Clock Tower 3D Map...');
+          }
+        },
+        () => {
+          if (window.updateLoadProgress) window.updateLoadProgress(100, 'Arena Ready!');
+          if (window.onMapReady) window.onMapReady();
+        }
       );
     }
 

@@ -459,11 +459,68 @@
       const hair = new THREE.Mesh(new THREE.SphereGeometry(0.235, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
       hair.position.y = 1.77; g.add(hair);
 
+      const fallbackGroup = new THREE.Group();
+      while (g.children.length > 0) fallbackGroup.add(g.children[0]);
+      g.add(fallbackGroup);
+
+      // Glowing Blue Ally Ring at feet
+      const allyRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.48, 0.68, 22),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+      );
+      allyRing.rotation.x = -Math.PI / 2;
+      allyRing.position.y = 0.06;
+      g.add(allyRing);
+
       // Ally floating diamond marker
-      const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), cyanMat);
+      const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), cyanMat.clone());
       marker.position.y = 2.35; g.add(marker);
 
-      return { group: g, limbs: { legL, legR, armL, armR }, marker };
+      const botObj = {
+        group: g, fallbackGroup, limbs: { legL, legR, armL, armR },
+        marker, allyRing, rig: null, mixer: null, soldierUpgraded: false
+      };
+      this.upgradeTeammateModel(botObj);
+      return botObj;
+    },
+
+    upgradeTeammateModel(bot) {
+      if (!bot || bot.soldierUpgraded || !cache.enemy || !cache.enemy.scene) return false;
+      const model = (THREE.SkeletonUtils && THREE.SkeletonUtils.clone)
+        ? THREE.SkeletonUtils.clone(cache.enemy.scene)
+        : cache.enemy.scene.clone(true);
+      const box = new THREE.Box3().setFromObject(model);
+      const h = Math.max(0.1, box.max.y - box.min.y);
+      const norm = 1.9 / h;
+      model.scale.setScalar(norm);
+      model.position.y = -box.min.y * norm;
+      model.traverse((obj) => {
+        if (obj.isSkinnedMesh || obj.isMesh) {
+          obj.frustumCulled = false;
+          obj.castShadow = false;
+        }
+      });
+      const hasRealAnim = cache.enemy.animations && cache.enemy.animations.length > 0 && cache.enemy.animations[0].duration > 0.05;
+      if (hasRealAnim) {
+        bot.mixer = new THREE.AnimationMixer(model);
+        bot.mixer.clipAction(cache.enemy.animations[0]).play();
+      } else {
+        bot.rig = findBones(model);
+        if (bot.rig.rightHand && bot.rig.rightHand.node) {
+          const gunScale = bot.rig.hips && bot.rig.hips.basePos.y > 10 ? 100 : 1;
+          const rifle = new THREE.Group();
+          const rMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.7, roughness: 0.3 });
+          const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.06 * gunScale, 0.09 * gunScale, 0.65 * gunScale), rMat);
+          barrel.position.set(0, 0.06 * gunScale, 0.24 * gunScale);
+          rifle.add(barrel);
+          bot.rig.rightHand.node.add(rifle);
+        }
+        this.updateProceduralIdle(bot.rig, 0);
+      }
+      if (bot.fallbackGroup) bot.fallbackGroup.visible = false;
+      bot.group.add(model);
+      bot.soldierUpgraded = true;
+      return true;
     },
 
     buildTacticalJeep() {

@@ -1,6 +1,8 @@
 (function () {
   let audioCtx = null;
   let muted = false;
+  let bgmTimer = null;
+  let bgmStep = 0;
 
   function ensureAudio() {
     if (!audioCtx) {
@@ -47,9 +49,32 @@
     src.start(t);
   }
 
+  const BGM_BASS = [110, 110, 130.8, 110, 98, 98, 146.8, 130.8];
+  const BGM_ARP  = [440, 523.25, 659.25, 523.25, 392, 493.88, 587.33, 659.25];
+
+  function startLobbyBgm() {
+    ensureAudio();
+    if (bgmTimer) return;
+    bgmTimer = setInterval(() => {
+      if (muted || !audioCtx || audioCtx.state !== 'running') return;
+      const idx = bgmStep % BGM_BASS.length;
+      playTone(BGM_BASS[idx], BGM_BASS[idx] * 0.96, 0.28, 'triangle', 0.055);
+      if (bgmStep % 2 === 0) {
+        playTone(BGM_ARP[idx], BGM_ARP[idx] * 1.01, 0.22, 'sine', 0.032);
+      }
+      bgmStep++;
+    }, 340);
+  }
+
+  function stopLobbyBgm() {
+    if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+  }
+
   window.GameAudio = {
     ensure: ensureAudio,
     toggleMute() { muted = !muted; return muted; },
+    startLobbyBgm,
+    stopLobbyBgm,
     shoot(wpn) {
       if (wpn === 'm1887') {
         playNoise(0.22, 0.36, 520);
@@ -86,6 +111,17 @@
     knock() {
       playTone(340, 140, 0.18, 'sawtooth', 0.16);
       setTimeout(() => playTone(520, 390, 0.14, 'triangle', 0.14), 60);
+    },
+    revive() {
+      [392, 523, 659, 784].forEach((f, i) => setTimeout(() => playTone(f, f * 1.03, 0.22, 'sine', 0.15), i * 65));
+    },
+    countdown(isFight) {
+      if (isFight) {
+        playTone(523, 784, 0.22, 'triangle', 0.2);
+        setTimeout(() => playTone(784, 1046, 0.26, 'sine', 0.18), 80);
+      } else {
+        playTone(440, 440, 0.11, 'sine', 0.14);
+      }
     },
     kill() { playTone(520, 780, 0.14, 'triangle', 0.16); setTimeout(() => playTone(780, 1040, 0.18, 'sine', 0.14), 70); },
     gloo() { playTone(280, 95, 0.34, 'sawtooth', 0.18); playTone(960, 1650, 0.26, 'sine', 0.15); playNoise(0.28, 0.14, 2400); },

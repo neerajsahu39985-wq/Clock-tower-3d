@@ -512,3 +512,96 @@ canvas { display: block; width: 100%; height: 100%; }
   margin-top: 2px; font-size: 13px; font-weight: 900; letter-spacing: 1.5px;
   color: #ffd43b; text-shadow: 0 2px 6px #000;
 }
+
+#hs-flash {
+  position: fixed; inset: 0; pointer-events: none; z-index: 6; opacity: 0;
+  background: radial-gradient(circle at center, transparent 52%, rgba(255, 40, 40, 0.55) 85%, rgba(255, 200, 30, 0.65) 100%);
+  transition: opacity 0.12s ease-out;
+}
+#cyber-bar {
+  position: fixed; left: 50%; top: 54px; transform: translateX(-50%); z-index: 30;
+  background: rgba(10,16,30,0.88); border: 1.5px solid #ffd43b; border-radius: 12px;
+  padding: 6px 14px; text-align: center; min-width: 210px; pointer-events: none;
+}
+#cyber-lbl { font-size: 11px; font-weight: 900; color: #fde047; letter-spacing: 0.8px; margin-bottom: 4px; }
+.cyber-track { width: 100%; height: 6px; border-radius: 99px; background: rgba(255,255,255,0.14); overflow: hidden; }
+#cyber-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #ffd43b); }
+.sens-btn {
+  border: none; background: transparent; color: #cbd5e1; font-size: 10px;
+  font-weight: 800; padding: 5px 8px; border-radius: 8px; cursor: pointer;
+}
+.sens-btn.active { background: #38bdf8; color: #0f172a; }
+
+/* === v6.0 ULTIMATE CLASH SQUAD ADDITIONS === */
+#crosshair.bloom #ch-bot { transform: translateY(5px); }
+#loading-screen {
+  position: fixed; inset: 0; z-index: 99999;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle at center, #131b32 0%, #05070e 100%);
+  text-align: center; padding: 24px; transition: opacity 0.35s ease;
+}
+#loading-screen.hide { opacity: 0; pointer-events: none; }
+.load-tag {
+  padding: 5px 14px; border-radius: 999px; margin-bottom: 12px;
+  background: rgba(255,155,25,0.18); border: 1.5px solid #ff9d1c;
+  color: #ffc154; font-size: 11px; font-weight: 900; letter-spacing: 2px;
+}
+.load-title {
+  font-size: clamp(32px, 6vw, 54px); font-weight: 900; letter-spacing: 2px;
+  background: linear-gradient(180deg, #fff6d6 0%, #ffb629 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  margin-bottom: 10px;
+}
+.load-sub { font-size: 13px; color: #94a3b8; font-weight: 700; margin-bottom: 18px; }
+.load-bar-track {
+  width: min(320px, 80vw); height: 10px; border-radius: 999px;
+  background: rgba(255,255,255,0.12); overflow: hidden; border: 1px solid rgba(255,200,45,0.35);
+}
+#load-bar-fill {
+  height: 100%; width: 12%; border-radius: 999px;
+  background: linear-gradient(90deg, #ff8f1c, #ffd43b);
+  transition: width 0.22s ease;
+}
+.load-pct { margin-top: 8px; font-size: 12px; font-weight: 900; color: #fde047; letter-spacing: 1px; }
+
+#btn-fire-left {
+  left: 34px; bottom: 164px; width: 64px; height: 64px;
+  background: radial-gradient(circle at 30% 30%, #ff7b29, #b91c1c);
+  font-size: 11px; border-color: rgba(255,230,180,0.85);
+}
+#reload-bar {
+  position: fixed; left: 50%; top: calc(50% + 26px); transform: translateX(-50%);
+  width: 68px; height: 6px; border-radius: 99px;
+  background: rgba(8,12,22,0.82); border: 1px solid rgba(255,255,255,0.35);
+  overflow: hidden; pointer-events: none; z-index: 12; display: none;
+}
+#reload-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #fde047); }
+
+#revive-bar {
+  position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%); z-index: 32;
+  background: rgba(8,22,30,0.9); border: 1.5px solid #22c55e; border-radius: 12px;
+  padding: 6px 14px; text-align: center; min-width: 210px; pointer-events: none;
+}
+#revive-lbl { font-size: 11px; font-weight: 900; color: #86efac; letter-spacing: 0.8px; margin-bottom: 4px; }
+#revive-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #16a34a, #4ade80); }
+
+#cs-timer {
+  color: #fde047; font-size: 12px; font-weight: 900;
+  padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,0.1);
+}
+#cs-timer.urgent { background: rgba(220,38,38,0.85); color: #fff; }
+
+#freeze-banner {
+  position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(0.8);
+  z-index: 38; pointer-events: none; opacity: 0;
+  font-size: clamp(44px, 9vw, 76px); font-weight: 900; letter-spacing: 3px;
+  color: #ffd43b; text-shadow: 0 0 26px rgba(255,120,20,0.95), 0 4px 10px #000;
+  transition: opacity 0.14s ease, transform 0.18s ease;
+}
+#freeze-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+
+#btn-autofire.active {
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  border-color: #86efac; color: #fff;
+  box-shadow: 0 0 12px rgba(34,197,94,0.55);
+}
