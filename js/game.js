@@ -924,7 +924,7 @@
 
   const CS_ITEMS = [
     { id: 'cs_mp40', name: 'MP40 Cobra', price: 1100, desc: 'Fast SMG', apply() { selectWeapon('mp40'); } },
-    { id: 'cs_m1887', name: 'M1887 One-Tap', price: 1500, desc: 'Close Blast', apply() { m1887Unlocked = true; $('slot-m1887').classList.remove('locked'); selectWeapon('m1887'); } },
+    { id: 'cs_m1887', name: 'M1887 One-Tap', price: 1500, desc: 'Close Blast', apply() { m1887Unlocked = true; if ($('slot-m1887')) $('slot-m1887').classList.remove('locked'); selectWeapon('m1887'); } },
     { id: 'cs_awm', name: 'AWM 6X Sniper', price: 1900, desc: '1-Shot Head', apply() { selectWeapon('awm'); } },
     { id: 'cs_gloo', name: 'Gloo Wall +2', price: 300, desc: 'Instant Cover', apply() { glooLeft = Math.min(8, glooLeft + 2); } },
     { id: 'cs_med', name: 'Medkit +2', price: 250, desc: 'Fast Heal', apply() { medLeft = Math.min(6, medLeft + 2); } },

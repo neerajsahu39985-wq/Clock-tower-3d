@@ -180,8 +180,8 @@
     const _down = new THREE.Vector3(0, -1, 0);
     const _origin = new THREE.Vector3();
     const _dir = new THREE.Vector3();
-    const GRID_N = 48;
-    let heightGrid = null;
+    const heightCache = new Map();
+    let groundTargets = [];
 
     // Hide heavy rain particles by default for maximum Clash Squad FPS
     rainPoints.visible = false;
@@ -189,20 +189,31 @@
     const mapObj = {
       colliders, proceduralGroup, floor, customMapMeshes: [], wallMeshes: [], customMapLoaded: false,
       fireGeo, FIRE_CNT, rainGeo, RAIN_CNT, rainPoints, skyMat,
-      // Instant O(1) bilinear height lookup (0.001ms per call — ZERO per-frame raycast lag!)
+      // Instant Lazy O(1) 2m-tile height cache: 0ms startup freeze + cached forever after 1st step!
       getGroundY(x, z) {
-        if (!this.customMapLoaded || !heightGrid) return 0;
-        const u = ((x + ARENA_HALF) / (ARENA_HALF * 2)) * (GRID_N - 1);
-        const v = ((z + ARENA_HALF) / (ARENA_HALF * 2)) * (GRID_N - 1);
-        const ix = Math.max(0, Math.min(GRID_N - 2, Math.floor(u)));
-        const iz = Math.max(0, Math.min(GRID_N - 2, Math.floor(v)));
-        const fx = Math.max(0, Math.min(1, u - ix));
-        const fz = Math.max(0, Math.min(1, v - iz));
-        const h00 = heightGrid[iz * GRID_N + ix];
-        const h10 = heightGrid[iz * GRID_N + ix + 1];
-        const h01 = heightGrid[(iz + 1) * GRID_N + ix];
-        const h11 = heightGrid[(iz + 1) * GRID_N + ix + 1];
-        return (h00 * (1 - fx) + h10 * fx) * (1 - fz) + (h01 * (1 - fx) + h11 * fx) * fz;
+        if (!this.customMapLoaded || groundTargets.length === 0) return 0;
+        const gx = Math.round(x * 0.5);
+        const gz = Math.round(z * 0.5);
+        const key = (gx + 512) * 1024 + (gz + 512);
+        const cached = heightCache.get(key);
+        if (cached !== undefined) return cached;
+        const wx = gx * 2, wz = gz * 2;
+        const cands = [];
+        for (let i = 0; i < groundTargets.length; i++) {
+          const m = groundTargets[i];
+          const b = m.userData.box2D;
+          if (!b || (wx >= b.minX && wx <= b.maxX && wz >= b.minZ && wz <= b.maxZ)) cands.push(m);
+        }
+        let hy = 0;
+        if (cands.length > 0) {
+          _origin.set(wx, 28, wz);
+          _gRay.set(_origin, _down);
+          _gRay.far = 56;
+          const hits = _gRay.intersectObjects(cands, false);
+          if (hits.length > 0) hy = hits[0].point.y;
+        }
+        heightCache.set(key, hy);
+        return hy;
       },
       // Ultra-lightweight building-only wall collision (skips 52k-tri terrain meshes!)
       hitsWall(x, y, z, dx, dz, dist = 0.8) {
@@ -294,33 +305,13 @@
             }
           });
 
-          // Pre-bake 48x48 heightmap ONCE so runtime getGroundY is O(1) instant with zero CPU lag!
-          heightGrid = new Float32Array(GRID_N * GRID_N);
+          // Register ground meshes for instant lazy 2m-tile caching (ZERO startup freeze!)
           const groundMeshes = mapObj.customMapMeshes.filter((m) => {
             const ln = (m.name || '').toLowerCase();
             return ln.includes('base_02') || ln.includes('landscape') || ln.includes('plane') || ln.includes('disc');
           });
-          const bakeTargets = groundMeshes.length > 0 ? groundMeshes : mapObj.customMapMeshes;
-          for (let iz = 0; iz < GRID_N; iz++) {
-            const wz = -ARENA_HALF + (iz / (GRID_N - 1)) * (ARENA_HALF * 2);
-            for (let ix = 0; ix < GRID_N; ix++) {
-              const wx = -ARENA_HALF + (ix / (GRID_N - 1)) * (ARENA_HALF * 2);
-              const cands = [];
-              for (let k = 0; k < bakeTargets.length; k++) {
-                const b = bakeTargets[k].userData.box2D;
-                if (!b || (wx >= b.minX && wx <= b.maxX && wz >= b.minZ && wz <= b.maxZ)) cands.push(bakeTargets[k]);
-              }
-              let hy = 0;
-              if (cands.length > 0) {
-                _origin.set(wx, 28, wz);
-                _gRay.set(_origin, _down);
-                _gRay.far = 56;
-                const h = _gRay.intersectObjects(cands, false);
-                if (h.length > 0) hy = h[0].point.y;
-              }
-              heightGrid[iz * GRID_N + ix] = hy;
-            }
-          }
+          groundTargets = groundMeshes.length > 0 ? groundMeshes : mapObj.customMapMeshes;
+          heightCache.clear();
 
           // Fully remove procedural buildings & its 7 PointLights from scene for massive mobile FPS boost
           proceduralGroup.visible = false;
