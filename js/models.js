@@ -150,6 +150,7 @@
       const now = cfg.now || 0;
       const dt = cfg.dt || 0.016;
       const isPistol = !!cfg.isPistol;
+      const isUnarmed = !!cfg.isUnarmed;
       const isFiring = !!cfg.isFiring;
       const recoil = cfg.recoil || 0;
       const pitch = Math.max(-0.52, Math.min(0.52, cfg.pitch || 0));
@@ -236,7 +237,16 @@
         rThighFwd = -s * 0.88;
         rKneeBend = 0.22 + Math.max(0, Math.sin(phase + Math.PI - 0.55)) * 1.18;
         rFootPitch = Math.sin(phase + Math.PI - 0.4) * 0.34;
-        if (!isFiring) {
+        if (isUnarmed && !isFiring) {
+          // Real FF Fist/Unarmed Full-Speed Athletic Arm Pumping (Kelly Dash!)
+          const p = s * 0.42;
+          rArmDir = [-0.14, -0.68 - p * 0.6, 0.72 - p];
+          rForeDir = [0.06, 0.35 - p * 0.5, 0.92];
+          rHandDir = [0.04, 0.40, 0.90];
+          lArmDir = [0.14, -0.68 + p * 0.6, 0.72 + p];
+          lForeDir = [-0.06, 0.35 + p * 0.5, 0.92];
+          lHandDir = [-0.04, 0.40, 0.90];
+        } else if (!isFiring) {
           // Iconic FF Diagonal Chest Rifle Carry while sprinting (arms pump in FRONT of chest!)
           const pump = s * 0.14;
           rArmDir = [-0.20, -0.58 + pump * 0.5, 0.78];
@@ -295,6 +305,15 @@
         lArmDir = [0.18, -0.58, 0.78];
         lForeDir = [-0.52, 0.08 - wrap, 0.84];
         lHandDir = [-0.45, 0.15, 0.88];
+      }
+
+      if (isUnarmed && state !== 'knocked' && state !== 'medkit' && state !== 'sprint') {
+        // Boxing guard stance + forward punch when attacking!
+        const punch = isFiring ? Math.sin(now * 28) * 0.45 : 0;
+        rArmDir = [-0.12, -0.48 + punch * 0.4, 0.86 + Math.max(0, punch) * 0.3];
+        rForeDir = [0.14, 0.36 + punch * 0.3, 0.92];
+        lArmDir = [0.12, -0.44 - punch * 0.3, 0.88];
+        lForeDir = [-0.16, 0.40, 0.90];
       }
 
       // --- 5. FIRING RECOIL & AIM-PITCH TRACKING ---

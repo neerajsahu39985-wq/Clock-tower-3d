@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Clock Tower 3D — REAL FREE FIRE CS v9.1</title>
+<title>Clock Tower 3D — REAL FREE FIRE CS v10.0</title>
 <link rel="stylesheet" href="css/style.css">
 <script src="libs/three.min.js"></script>
 <script src="libs/GLTFLoader.js"></script>
@@ -85,6 +85,7 @@
     <button class="wpn-btn" data-wpn="awm"><b>3</b> AWM</button>
     <button class="wpn-btn locked" id="btn-m1887" data-wpn="m1887"><b>4</b> M1887</button>
     <button class="wpn-btn" id="btn-deagle" data-wpn="deagle"><b>5</b> DEAGLE</button>
+    <button class="wpn-btn" id="btn-fist" data-wpn="fist"><b>6</b> FIST</button>
   </div>
 
   <div class="top-right-hud">
@@ -93,11 +94,13 @@
     <button id="btn-cam" title="Switch FPP / TPP">FPP</button>
     <button id="btn-mute" title="Toggle Sound">🔊</button>
     <button id="btn-sb" title="4v4 Scoreboard">📊</button>
+    <button id="btn-fs" title="Fullscreen Landscape">⛶</button>
     <button id="btn-pause" title="Pause">⏸</button>
   </div>
 
   <div id="bottom-status">
     <div id="med-progress-wrap"><div id="med-progress-bar"></div></div>
+    <div id="ep-wrap" style="display:none;"><div id="ep-fill"></div><span id="ep-text">EP 0</span></div>
     <div class="hp-wrap">
       <div id="hp-fill"></div>
       <div id="hp-text">100 / 100</div>
@@ -153,6 +156,7 @@
     <span class="btn-lbl">DUCK</span>
   </button>
   <button id="btn-freelook" class="action-btn"><span class="btn-lbl">👁 EYE</span></button>
+  <button id="btn-qswitch" class="action-btn"><span class="btn-lbl">⇄ SWAP</span></button>
   <button id="btn-jump" class="action-btn">
     <span class="btn-lbl">JUMP</span>
   </button>
@@ -166,7 +170,7 @@
 </div>
 
 <div id="start-overlay" class="overlay">
-  <div class="logo-tag">FREE FIRE CLASH SQUAD 4v4 • v9.1 REAL CS EDITION</div>
+  <div class="logo-tag">FREE FIRE CLASH SQUAD 4v4 • v10.0 ULTIMATE FREE FIRE EDITION</div>
   <h1>CLOCK TOWER<br>SURVIVAL</h1>
   <p class="sub"><b>Real 4v4 Clash Squad</b> — Solid Cover Walls, 3D Squad Teammates &amp; Revive, Enemy Gloo AI, Cyber Airdrop, aur <b>Drag Headshot Aim-Assist</b>!</p>
   <div class="controls-strip">
