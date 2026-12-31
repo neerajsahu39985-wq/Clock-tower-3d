@@ -58,22 +58,72 @@
     return bones;
   }
 
-  // Reusable math objects (zero GC per frame)
-  const _axX = new THREE.Vector3(1, 0, 0);
-  const _axY = new THREE.Vector3(0, 1, 0);
-  const _axZ = new THREE.Vector3(0, 0, 1);
-  const _q1 = new THREE.Quaternion();
-  const _qTarget = new THREE.Quaternion();
+  // Reusable math objects (zero GC per frame) for Model-Space Bone Aiming
+  const _vX = new THREE.Vector3();
+  const _vY = new THREE.Vector3();
+  const _vZ = new THREE.Vector3();
+  const _mBasis = new THREE.Matrix4();
+  const _qModel = new THREE.Quaternion();
+  const _qInvParent = new THREE.Quaternion();
+  const _qLocal = new THREE.Quaternion();
+  const _qId = new THREE.Quaternion();
 
-  function setBoneDelta(b, dx, dy, dz, blend = 1) {
-    if (!b) return;
-    _qTarget.copy(b.baseQ);
-    if (dx) { _q1.setFromAxisAngle(_axX, dx); _qTarget.multiply(_q1); }
-    if (dy) { _q1.setFromAxisAngle(_axY, dy); _qTarget.multiply(_q1); }
-    if (dz) { _q1.setFromAxisAngle(_axZ, dz); _qTarget.multiply(_q1); }
-    if (blend >= 0.99) b.node.quaternion.copy(_qTarget);
-    else b.node.quaternion.slerp(_qTarget, blend);
+  // Build a target orientation in Character Model Space (+X=Left, +Y=Up, +Z=Forward)
+  // where bone local +Y points along (dyX, dyY, dyZ) and local +Z aligns with (hzX, hzY, hzZ).
+  // Converts cleanly to local quaternion relative to parentModelQ so ANY Mixamo rig
+  // (T-pose, A-pose, or Kelly's mid-dance bind pose!) hits the EXACT anatomical 3D pose!
+  function aimBone(b, parentModelQ, dyX, dyY, dyZ, hzX, hzY, hzZ, blend, outModelQ) {
+    _vY.set(dyX, dyY, dyZ).normalize();
+    _vZ.set(hzX, hzY, hzZ);
+    _vX.crossVectors(_vY, _vZ);
+    if (_vX.lengthSq() < 1e-5) {
+      _vZ.set(0, 0, 1);
+      _vX.crossVectors(_vY, _vZ);
+      if (_vX.lengthSq() < 1e-5) _vX.set(1, 0, 0);
+    }
+    _vX.normalize();
+    _vZ.crossVectors(_vX, _vY).normalize();
+    _mBasis.makeBasis(_vX, _vY, _vZ);
+    _qModel.setFromRotationMatrix(_mBasis);
+
+    if (b && b.node) {
+      _qInvParent.copy(parentModelQ).invert();
+      _qLocal.copy(_qInvParent).multiply(_qModel);
+      if (blend >= 0.99) b.node.quaternion.copy(_qLocal);
+      else b.node.quaternion.slerp(_qLocal, blend);
+      if (outModelQ) outModelQ.copy(parentModelQ).multiply(b.node.quaternion);
+    } else if (outModelQ) {
+      outModelQ.copy(parentModelQ);
+    }
   }
+
+  // Helper: rotate a 3D vector by yaw around Y and pitch around X in Character Model Space
+  function rotYP(x, y, z, yaw, pitch) {
+    // Pitch around X (+pitch lifts +Z toward +Y)
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const y1 = y * cp + z * sp;
+    const z1 = -y * sp + z * cp;
+    // Yaw around Y (+yaw turns +Z toward +X)
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    return [x * cy + z1 * sy, y1, -x * sy + z1 * cy];
+  }
+
+  // Pre-allocated chain quaternions (zero GC per frame)
+  const _qHips = new THREE.Quaternion();
+  const _qSp = new THREE.Quaternion();
+  const _qSp1 = new THREE.Quaternion();
+  const _qSp2 = new THREE.Quaternion();
+  const _qNeck = new THREE.Quaternion();
+  const _qLSh = new THREE.Quaternion();
+  const _qLArm = new THREE.Quaternion();
+  const _qLFore = new THREE.Quaternion();
+  const _qRSh = new THREE.Quaternion();
+  const _qRArm = new THREE.Quaternion();
+  const _qRFore = new THREE.Quaternion();
+  const _qLUp = new THREE.Quaternion();
+  const _qLLeg = new THREE.Quaternion();
+  const _qRUp = new THREE.Quaternion();
+  const _qRLeg = new THREE.Quaternion();
 
   window.ModelLoader = {
     preload() {
@@ -82,49 +132,16 @@
     },
 
     updateProceduralRig(rig, phase, isBoss) {
-      if (!rig) return;
-      const s = Math.sin(phase);
-      const c = Math.cos(phase);
-
-      // Legs stride forward/backward + natural backward knee bend
-      setBoneDelta(rig.leftUpLeg, s * 0.72, 0, 0);
-      setBoneDelta(rig.rightUpLeg, -s * 0.72, 0, 0);
-      setBoneDelta(rig.leftLeg, -(0.22 + Math.max(0, Math.sin(phase + 0.55)) * 0.88), 0, 0);
-      setBoneDelta(rig.rightLeg, -(0.22 + Math.max(0, Math.sin(phase + Math.PI + 0.55)) * 0.88), 0, 0);
-
-      // Lower arms out of T-pose into natural tactical combat running pose
-      // Left arm swings forward opposite to left leg; right arm holds rifle aimed forward
-      setBoneDelta(rig.leftArm, 0.58, 0, -0.35 + s * 0.42);
-      setBoneDelta(rig.leftForeArm, 0, 0, -0.95);
-      setBoneDelta(rig.rightArm, 0.52, 0, 0.68 - s * 0.14);
-      setBoneDelta(rig.rightForeArm, 0, 0, 0.82);
-
-      // Forward combat lean + torso counter-twist
-      setBoneDelta(rig.spine, 0.14, -s * 0.12, 0);
-
-      // Running hip bounce
-      if (rig.hips) {
-        const bounce = Math.abs(c) * (rig.hips.basePos.y > 10 ? 3.8 : 0.045);
-        rig.hips.node.position.y = rig.hips.basePos.y + bounce;
-      }
+      this.updateCharacterAnim(rig, { state: 'walk', phase: phase || 0, now: 0, dt: 0.1 });
     },
 
     updateProceduralIdle(rig, nowSec) {
-      if (!rig) return;
-      const br = Math.sin(nowSec * 2.2) * 0.03;
-      setBoneDelta(rig.leftUpLeg, 0.04, 0, -0.05);
-      setBoneDelta(rig.rightUpLeg, -0.04, 0, 0.05);
-      setBoneDelta(rig.leftLeg, -0.08, 0, 0);
-      setBoneDelta(rig.rightLeg, -0.08, 0, 0);
-      setBoneDelta(rig.leftArm, 0.45, 0, -0.65);
-      setBoneDelta(rig.leftForeArm, 0, 0, -0.75);
-      setBoneDelta(rig.rightArm, 0.48, 0, 0.65);
-      setBoneDelta(rig.rightForeArm, 0, 0, 0.78);
-      setBoneDelta(rig.spine, 0.05 + br, 0, 0);
-      if (rig.hips) rig.hips.node.position.y = rig.hips.basePos.y;
+      this.updateCharacterAnim(rig, { state: 'idle', phase: 0, now: nowSec || 0, dt: 0.1 });
     },
 
-    // Full Real-Free-Fire 9-State Smooth Slerp Character Animation Engine!
+    // Full Real-Free-Fire 9-State Model-Space Skeletal Animation Engine (v9.1)!
+    // Every limb is aimed in Character Model Space (+X=Left, +Y=Up, +Z=Forward) —
+    // GUARANTEED: arms & gun ALWAYS in front of chest, elbows bent naturally, knees bend backward!
     // States: 'idle', 'walk', 'sprint', 'crouch', 'crouchWalk', 'jump', 'reload', 'medkit', 'knocked'
     updateCharacterAnim(rig, cfg) {
       if (!rig) return;
@@ -135,128 +152,242 @@
       const isPistol = !!cfg.isPistol;
       const isFiring = !!cfg.isFiring;
       const recoil = cfg.recoil || 0;
-      const pitch = Math.max(-0.55, Math.min(0.55, cfg.pitch || 0));
+      const pitch = Math.max(-0.52, Math.min(0.52, cfg.pitch || 0));
       const reloadProg = cfg.reloadProg || 0;
-      const blend = Math.min(1, dt * 14);
-      const hipUnit = (rig.hips && rig.hips.basePos.y > 10) ? 100 : 1;
+      const blend = Math.min(1, Math.max(0.18, dt * 15));
+      const hipH = (rig.hips && Math.abs(rig.hips.basePos.y) > 0.1) ? Math.abs(rig.hips.basePos.y) : 1;
+
       const s = Math.sin(phase);
       const c = Math.cos(phase);
-      const br = Math.sin(now * 2.4) * 0.025;
+      const br = Math.sin(now * 2.4) * 0.022;
 
-      // Default neutral neck/head/shoulders
-      let hipsYOff = 0, hipsRotX = 0, hipsRotY = 0;
-      let spX = 0.06, sp1X = 0.04, sp2X = -pitch * 0.45, sp2Y = 0;
-      let headX = -pitch * 0.35, headY = 0;
-      let lUpX = 0.05, lUpZ = -0.04, lLegX = -0.1, lFootX = 0.05;
-      let rUpX = -0.05, rUpZ = 0.04, rLegX = -0.1, rFootX = 0.05;
+      // --- 1. HIPS & TORSO ---
+      let hipsYFrac = 0;       // fraction of hipH
+      let hipsYaw = 0;         // twist around Y
+      let hipsLean = 0.03;     // forward lean (+Z)
+      let torsoLean = 0.06;    // cumulative spine forward lean
+      let torsoYaw = isPistol ? -0.10 : -0.22; // classic FF bladed shooting stance!
+      let headPitch = pitch * 0.55;
+      let headYaw = -torsoYaw * 0.85;
 
-      // Two-handed Rifle Grip (default) vs Weaver Pistol Grip (Desert Eagle)
-      let lArmX = isPistol ? 0.85 : 0.72, lArmY = isPistol ? 0.45 : 0.52, lArmZ = isPistol ? -0.35 : -0.45;
-      let lForeX = 0.15, lForeZ = isPistol ? -0.85 : -1.08;
-      let rArmX = isPistol ? 0.92 : 0.78, rArmY = isPistol ? -0.12 : -0.18, rArmZ = isPistol ? 0.25 : 0.42;
-      let rForeX = 0.1, rForeZ = isPistol ? 0.35 : 0.82;
+      // --- 2. LEGS (angles: +fwd swings thigh FORWARD into +Z; kneeBend > 0 bends shin BACKWARD!) ---
+      let lThighFwd = 0.10, lThighOut = 0.07, lKneeBend = 0.16, lFootPitch = 0.0;
+      let rThighFwd = -0.12, rThighOut = 0.08, rKneeBend = 0.18, rFootPitch = 0.0;
+
+      // --- 3. ARMS IN MODEL SPACE (+X=Left, +Y=Up, +Z=Forward) ---
+      // Default: Real Free Fire Two-Handed Rifle Stance vs Weaver Pistol Stance
+      // Rifle: Right hand holds trigger closer to right shoulder; Left hand reaches forward under foregrip!
+      // Pistol: Both hands meet together centered straight in front of chest!
+      let rArmDir = isPistol ? [0.08, -0.22, 0.97] : [-0.14, -0.78, 0.60];
+      let rForeDir = isPistol ? [0.44, 0.22, 0.87] : [0.28, 0.56, 0.78];
+      let rHandDir = [0.0, 0.03, 1.0];
+
+      let lArmDir = isPistol ? [-0.08, -0.22, 0.97] : [-0.18, -0.42, 0.89];
+      let lForeDir = isPistol ? [-0.46, 0.22, 0.86] : [-0.58, 0.26, 0.77];
+      let lHandDir = [-0.18, 0.18, 0.96];
 
       if (state === 'knocked') {
-        // Real FF Knockdown: drop onto knees & prop up on arms, slight crawl sway
-        hipsYOff = -0.44 * hipUnit;
-        hipsRotX = 0.48;
-        spX = 0.35; sp1X = 0.22; sp2X = -0.18; headX = -0.32;
-        lUpX = 1.15; lLegX = -1.75; lFootX = 0.4;
-        rUpX = 0.95; rLegX = -1.65; rFootX = 0.4;
-        const cw = Math.sin(now * 3.8) * 0.12;
-        lArmX = 0.95 + cw; lArmZ = -0.3; lForeZ = -0.35;
-        rArmX = 0.95 - cw; rArmZ = 0.3; rForeZ = 0.35;
+        // Real FF Knockdown: hands-and-knees crawl on the ground!
+        hipsYFrac = -0.58;
+        hipsLean = 0.78;
+        torsoLean = 1.02;
+        torsoYaw = 0;
+        headPitch = -0.25;
+        headYaw = Math.sin(now * 2.2) * 0.15;
+        lThighFwd = 1.25; lKneeBend = 2.05; lFootPitch = 0.45;
+        rThighFwd = 1.05; rKneeBend = 1.95; rFootPitch = 0.45;
+        const cw = Math.sin(now * 4.2) * 0.18;
+        rArmDir = [-0.14, -0.78, 0.60 + cw];
+        rForeDir = [0.06, -0.82, 0.56 + cw * 0.6];
+        rHandDir = [0.0, -0.20, 0.98];
+        lArmDir = [0.14, -0.78, 0.60 - cw];
+        lForeDir = [-0.06, -0.82, 0.56 - cw * 0.6];
+        lHandDir = [0.0, -0.20, 0.98];
       } else if (state === 'jump') {
         // Real FF Mid-Air Athletic Jump Tuck
-        hipsYOff = 0.08 * hipUnit;
-        spX = 0.16; sp1X = 0.08;
-        lUpX = 0.82; lLegX = -1.15; lFootX = -0.32;
-        rUpX = 0.38; rLegX = -0.72; rFootX = -0.25;
-        lArmX = 0.55; lArmZ = -0.68; lForeZ = -0.92;
-        rArmX = 0.62; rArmZ = 0.55; rForeZ = 0.78;
+        hipsYFrac = 0.06;
+        torsoLean = 0.18;
+        lThighFwd = 0.88; lKneeBend = 1.35; lFootPitch = -0.35;
+        rThighFwd = 0.42; rKneeBend = 0.92; rFootPitch = -0.28;
       } else if (state === 'crouch' || state === 'crouchWalk') {
         // Real FF Tactical Crouch (Sit-Up Gloo / Cover Stance)
-        const walkAmp = state === 'crouchWalk' ? 1 : 0;
-        hipsYOff = (-0.34 + Math.abs(c) * 0.03 * walkAmp) * hipUnit;
-        spX = 0.28; sp1X = 0.16; sp2X = -0.18 - pitch * 0.4; headX = -0.16 - pitch * 0.3;
-        lUpX = 0.92 + s * 0.36 * walkAmp; lLegX = -1.42 - Math.max(0, s) * 0.32 * walkAmp; lFootX = 0.42;
-        rUpX = 0.78 - s * 0.36 * walkAmp; rLegX = -1.32 - Math.max(0, -s) * 0.32 * walkAmp; rFootX = 0.42;
+        const wAmp = state === 'crouchWalk' ? 1 : 0;
+        hipsYFrac = -0.32 + Math.abs(c) * 0.025 * wAmp;
+        hipsLean = 0.14;
+        torsoLean = 0.24;
+        lThighFwd = 1.05 + s * 0.34 * wAmp;
+        lKneeBend = 1.62 + Math.max(0, s) * 0.26 * wAmp;
+        lFootPitch = 0.28;
+        rThighFwd = 0.88 - s * 0.34 * wAmp;
+        rKneeBend = 1.52 + Math.max(0, -s) * 0.26 * wAmp;
+        rFootPitch = 0.28;
       } else if (state === 'sprint') {
-        // Iconic Free Fire Full-Speed Forward-Lean Sprint (Kelly Dash style!)
-        hipsYOff = (Math.abs(c) * 0.068 - 0.03) * hipUnit;
-        hipsRotY = -s * 0.16;
-        spX = 0.26; sp1X = 0.16; sp2X = 0.04; sp2Y = s * 0.18;
-        headX = -0.22;
-        lUpX = s * 0.96; lLegX = -(0.28 + Math.max(0, Math.sin(phase + 0.5)) * 1.12); lFootX = Math.sin(phase - 0.4) * 0.38;
-        rUpX = -s * 0.96; rLegX = -(0.28 + Math.max(0, Math.sin(phase + Math.PI + 0.5)) * 1.12); rFootX = Math.sin(phase + Math.PI - 0.4) * 0.38;
+        // Iconic Free Fire Forward-Lean Full-Speed Sprint (Kelly Dash!)
+        hipsYFrac = Math.abs(c) * 0.055 - 0.03;
+        hipsYaw = -s * 0.16;
+        hipsLean = 0.16;
+        torsoLean = 0.34;
+        torsoYaw = s * 0.18;
+        headYaw = -torsoYaw * 0.6;
+        headPitch = 0.04;
+        lThighFwd = s * 0.88;
+        lKneeBend = 0.22 + Math.max(0, Math.sin(phase - 0.55)) * 1.18;
+        lFootPitch = Math.sin(phase - 0.4) * 0.34;
+        rThighFwd = -s * 0.88;
+        rKneeBend = 0.22 + Math.max(0, Math.sin(phase + Math.PI - 0.55)) * 1.18;
+        rFootPitch = Math.sin(phase + Math.PI - 0.4) * 0.34;
         if (!isFiring) {
-          // Carry rifle diagonally across chest while sprinting!
-          lArmX = 0.65 + s * 0.38; lArmY = 0.42; lArmZ = -0.45; lForeZ = -1.15;
-          rArmX = 0.58 - s * 0.22; rArmY = -0.28; rArmZ = 0.52; rForeZ = 1.05;
+          // Iconic FF Diagonal Chest Rifle Carry while sprinting (arms pump in FRONT of chest!)
+          const pump = s * 0.14;
+          rArmDir = [-0.20, -0.58 + pump * 0.5, 0.78];
+          rForeDir = [0.46, 0.18 + pump, 0.86];
+          rHandDir = [0.48, 0.22, 0.85];
+          lArmDir = [0.10, -0.46 - pump * 0.5, 0.88];
+          lForeDir = [-0.36, 0.30 - pump, 0.88];
+          lHandDir = [-0.25, 0.22, 0.94];
         }
       } else if (state === 'walk') {
-        // Tactical Combat Jog (Steady upper body aiming + athletic stride)
-        hipsYOff = (Math.abs(c) * 0.042) * hipUnit;
-        hipsRotY = -s * 0.09;
-        spX = 0.14; sp1X = 0.08; sp2Y = s * 0.09;
-        lUpX = s * 0.68; lLegX = -(0.18 + Math.max(0, Math.sin(phase + 0.55)) * 0.84); lFootX = Math.sin(phase - 0.35) * 0.28;
-        rUpX = -s * 0.68; rLegX = -(0.18 + Math.max(0, Math.sin(phase + Math.PI + 0.55)) * 0.84); rFootX = Math.sin(phase + Math.PI - 0.35) * 0.28;
+        // Tactical Combat Jog (Steady aiming upper body + athletic stride)
+        hipsYFrac = Math.abs(c) * 0.035;
+        hipsYaw = -s * 0.09;
+        torsoLean = 0.13;
+        torsoYaw = (isPistol ? -0.08 : -0.18) + s * 0.07;
+        headYaw = -torsoYaw * 0.85;
+        lThighFwd = s * 0.60;
+        lKneeBend = 0.16 + Math.max(0, Math.sin(phase - 0.55)) * 0.88;
+        lFootPitch = Math.sin(phase - 0.35) * 0.25;
+        rThighFwd = -s * 0.60;
+        rKneeBend = 0.16 + Math.max(0, Math.sin(phase + Math.PI - 0.55)) * 0.88;
+        rFootPitch = Math.sin(phase + Math.PI - 0.35) * 0.25;
       } else {
-        // Athletic Free Fire Combat Idle with breathing & subtle scan
-        spX = 0.06 + br; sp1X = 0.04 + br;
-        headY = Math.sin(now * 0.9) * 0.08;
-        lUpX = 0.12; lLegX = -0.18; lFootX = 0.06;
-        rUpX = -0.08; rLegX = -0.14; rFootX = 0.08;
+        // Athletic Free Fire Combat Idle with chest breathing & subtle head scan
+        torsoLean = 0.06 + br;
+        headYaw = -torsoYaw * 0.85 + Math.sin(now * 0.9) * 0.08;
       }
 
-      // Overlay Real Two-Handed Magazine Reload Animation!
+      // --- 4. OVERLAY: RELOAD & MEDKIT ---
       if (state === 'reload') {
-        const rp = Math.sin(reloadProg * Math.PI);
-        rArmX = 0.82; rArmY = -0.35; rArmZ = 0.52; rForeZ = 1.12;
-        lArmX = 0.42 + rp * 0.55; lArmY = 0.25 + rp * 0.45; lArmZ = -0.35 - (1 - rp) * 0.35; lForeZ = -0.65 - rp * 0.65;
-        sp2Y = -0.12 * rp;
+        // Right hand tilts rifle across chest; left hand reaches hip pouch & snaps mag up!
+        const rp = Math.sin(reloadProg * Math.PI); // 0 -> 1 -> 0
+        rArmDir = [-0.18, -0.46, 0.86];
+        rForeDir = [0.42, 0.32, 0.85];
+        rHandDir = [0.35, 0.28, 0.89];
+        // Left hand dips down to pouch (rp near 0.3) then lifts mag to rifle well (rp near 1)
+        const dip = Math.sin(reloadProg * Math.PI * 2);
+        lArmDir = [0.16 - rp * 0.22, -0.72 + rp * 0.34, 0.66 + rp * 0.24];
+        lForeDir = [-0.34 * rp, -0.20 + rp * 0.56 - Math.max(0, dip) * 0.25, 0.88];
+        lHandDir = [-0.25, 0.35 * rp, 0.90];
+        torsoYaw = -0.14;
       } else if (state === 'medkit') {
-        // Kneeling Medkit Bandage Wrap Animation!
-        hipsYOff = -0.36 * hipUnit;
-        spX = 0.34; sp1X = 0.18; headX = 0.24;
-        lUpX = 0.96; lLegX = -1.5; rUpX = 0.86; rLegX = -1.45;
-        const wrap = Math.sin(now * 10.5) * 0.28;
-        lArmX = 0.95 + wrap; lArmY = 0.45; lArmZ = -0.35; lForeZ = -1.25;
-        rArmX = 0.95 - wrap; rArmY = -0.45; rArmZ = 0.35; rForeZ = 1.25;
+        // Kneeling Medkit Bandage Wrap in front of chest
+        hipsYFrac = -0.35;
+        hipsLean = 0.18;
+        torsoLean = 0.36;
+        torsoYaw = 0;
+        headPitch = -0.28;
+        headYaw = 0;
+        lThighFwd = 1.12; lKneeBend = 1.72; lFootPitch = 0.32;
+        rThighFwd = 0.98; rKneeBend = 1.65; rFootPitch = 0.32;
+        const wrap = Math.sin(now * 10.5) * 0.24;
+        rArmDir = [-0.18, -0.58, 0.78];
+        rForeDir = [0.52, 0.08 + wrap, 0.84];
+        rHandDir = [0.45, 0.15, 0.88];
+        lArmDir = [0.18, -0.58, 0.78];
+        lForeDir = [-0.52, 0.08 - wrap, 0.84];
+        lHandDir = [-0.45, 0.15, 0.88];
       }
 
-      // Firing Recoil Kickback on Upper Body & Arms!
+      // --- 5. FIRING RECOIL & AIM-PITCH TRACKING ---
+      let armPitch = (state === 'knocked' || state === 'medkit') ? 0 : pitch * 0.65;
       if (isFiring || recoil > 0.005) {
-        const kick = Math.min(0.28, recoil * 2.6 + (isFiring ? 0.05 : 0));
-        sp2X -= kick * 0.45;
-        rArmX += kick * 0.85;
-        lArmX += kick * 0.65;
+        const kick = Math.min(0.24, recoil * 2.2 + (isFiring ? 0.045 : 0));
+        armPitch += kick * 0.7;
+        torsoLean -= kick * 0.35;
       }
 
-      // Apply all 17 Mixamo bones smoothly via Slerp!
+      // Apply aim pitch to arm & hand vectors
+      if (Math.abs(armPitch) > 0.002) {
+        rArmDir = rotYP(rArmDir[0], rArmDir[1], rArmDir[2], 0, armPitch * 0.65);
+        rForeDir = rotYP(rForeDir[0], rForeDir[1], rForeDir[2], 0, armPitch);
+        rHandDir = rotYP(rHandDir[0], rHandDir[1], rHandDir[2], 0, armPitch);
+        lArmDir = rotYP(lArmDir[0], lArmDir[1], lArmDir[2], 0, armPitch * 0.65);
+        lForeDir = rotYP(lForeDir[0], lForeDir[1], lForeDir[2], 0, armPitch);
+        lHandDir = rotYP(lHandDir[0], lHandDir[1], lHandDir[2], 0, armPitch);
+      }
+
+      // === APPLY ALL 19 MIXAMO BONES IN STRICT PARENT -> CHILD ORDER ===
+
+      // 1. Hips (root of skeleton)
       if (rig.hips) {
-        rig.hips.node.position.y += ((rig.hips.basePos.y + hipsYOff) - rig.hips.node.position.y) * blend;
-        setBoneDelta(rig.hips, hipsRotX, hipsRotY, 0, blend);
+        const targetY = rig.hips.basePos.y + hipsYFrac * hipH;
+        rig.hips.node.position.y += (targetY - rig.hips.node.position.y) * blend;
       }
-      setBoneDelta(rig.spine, spX, 0, 0, blend);
-      setBoneDelta(rig.spine1, sp1X, 0, 0, blend);
-      setBoneDelta(rig.spine2, sp2X, sp2Y, 0, blend);
-      setBoneDelta(rig.neck, headX * 0.35, headY * 0.35, 0, blend);
-      setBoneDelta(rig.head, headX * 0.65, headY * 0.65, 0, blend);
+      const hDir = rotYP(0, 1, 0, hipsYaw, -hipsLean);
+      const hFwd = rotYP(0, 0, 1, hipsYaw, -hipsLean);
+      aimBone(rig.hips, _qId, hDir[0], hDir[1], hDir[2], hFwd[0], hFwd[1], hFwd[2], blend, _qHips);
 
-      setBoneDelta(rig.leftShoulder, 0, 0, -0.06, blend);
-      setBoneDelta(rig.rightShoulder, 0, 0, 0.06, blend);
-      setBoneDelta(rig.leftArm, lArmX, lArmY, lArmZ, blend);
-      setBoneDelta(rig.leftForeArm, lForeX, 0, lForeZ, blend);
-      setBoneDelta(rig.rightArm, rArmX, rArmY, rArmZ, blend);
-      setBoneDelta(rig.rightForeArm, rForeX, 0, rForeZ, blend);
+      // 2. Spine -> Spine1 -> Spine2 -> Neck -> Head
+      const sp1Lean = torsoLean * 0.45;
+      const sp1Yaw = hipsYaw + torsoYaw * 0.35;
+      const spDir = rotYP(0, 1, 0, sp1Yaw, -sp1Lean);
+      const spFwd = rotYP(0, 0, 1, sp1Yaw, -sp1Lean);
+      aimBone(rig.spine, _qHips, spDir[0], spDir[1], spDir[2], spFwd[0], spFwd[1], spFwd[2], blend, _qSp);
 
-      setBoneDelta(rig.leftUpLeg, lUpX, 0, lUpZ, blend);
-      setBoneDelta(rig.leftLeg, lLegX, 0, 0, blend);
-      setBoneDelta(rig.leftFoot, lFootX, 0, 0, blend);
-      setBoneDelta(rig.rightUpLeg, rUpX, 0, rUpZ, blend);
-      setBoneDelta(rig.rightLeg, rLegX, 0, 0, blend);
-      setBoneDelta(rig.rightFoot, rFootX, 0, 0, blend);
+      const sp2Lean = torsoLean * 0.78;
+      const sp2Yaw = hipsYaw + torsoYaw * 0.70;
+      const s1Dir = rotYP(0, 1, 0, sp2Yaw, -sp2Lean);
+      const s1Fwd = rotYP(0, 0, 1, sp2Yaw, -sp2Lean);
+      aimBone(rig.spine1, _qSp, s1Dir[0], s1Dir[1], s1Dir[2], s1Fwd[0], s1Fwd[1], s1Fwd[2], blend, _qSp1);
+
+      const sp3Lean = torsoLean - armPitch * 0.25;
+      const sp3Yaw = torsoYaw;
+      const s2Dir = rotYP(0, 1, 0, sp3Yaw, -sp3Lean);
+      const s2Fwd = rotYP(0, 0, 1, sp3Yaw, -sp3Lean);
+      aimBone(rig.spine2, _qSp1, s2Dir[0], s2Dir[1], s2Dir[2], s2Fwd[0], s2Fwd[1], s2Fwd[2], blend, _qSp2);
+
+      const nDir = rotYP(0, 1, 0, headYaw * 0.4, headPitch * 0.4);
+      const nFwd = rotYP(0, 0, 1, headYaw * 0.4, headPitch * 0.4);
+      aimBone(rig.neck, _qSp2, nDir[0], nDir[1], nDir[2], nFwd[0], nFwd[1], nFwd[2], blend, _qNeck);
+
+      const hdDir = rotYP(0, 1, 0, headYaw, headPitch);
+      const hdFwd = rotYP(0, 0, 1, headYaw, headPitch);
+      aimBone(rig.head, _qNeck, hdDir[0], hdDir[1], hdDir[2], hdFwd[0], hdFwd[1], hdFwd[2], blend, null);
+
+      // 3. Left Arm Chain (Shoulder -> Upper Arm -> Forearm -> Hand)
+      // Left arm local +Z faces inward/down (palm side: [-1, -0.35, 0])
+      aimBone(rig.leftShoulder, _qSp2, 0.88, -0.22, 0.42, -0.35, -0.92, 0.15, blend, _qLSh);
+      aimBone(rig.leftArm, _qLSh, lArmDir[0], lArmDir[1], lArmDir[2], -0.92, -0.38, 0.05, blend, _qLArm);
+      aimBone(rig.leftForeArm, _qLArm, lForeDir[0], lForeDir[1], lForeDir[2], -0.88, -0.45, 0.10, blend, _qLFore);
+      aimBone(rig.leftHand, _qLFore, lHandDir[0], lHandDir[1], lHandDir[2], -0.95, 0.25, 0.0, blend, null);
+
+      // 4. Right Arm Chain (Shoulder -> Upper Arm -> Forearm -> Hand)
+      // Right arm local +Z faces inward/down (palm side: [+1, -0.35, 0])
+      // Right hand local +Z = [+1, 0, 0] (palm inward), +Y = barrel forward, +X = gun UP!
+      aimBone(rig.rightShoulder, _qSp2, -0.90, -0.22, 0.36, 0.35, -0.92, 0.15, blend, _qRSh);
+      aimBone(rig.rightArm, _qRSh, rArmDir[0], rArmDir[1], rArmDir[2], 0.92, -0.38, 0.05, blend, _qRArm);
+      aimBone(rig.rightForeArm, _qRArm, rForeDir[0], rForeDir[1], rForeDir[2], 0.92, -0.35, 0.05, blend, _qRFore);
+      aimBone(rig.rightHand, _qRFore, rHandDir[0], rHandDir[1], rHandDir[2], 1.0, 0.0, 0.0, blend, null);
+
+      // 5. Left Leg Chain (UpLeg -> Leg -> Foot)
+      // Local +Y points DOWN along leg, local +Z points FORWARD (+Z)!
+      const lThighY = -Math.cos(lThighFwd), lThighZ = Math.sin(lThighFwd);
+      aimBone(rig.leftUpLeg, _qHips, lThighOut, lThighY, lThighZ, 0, lThighZ, -lThighY, blend, _qLUp);
+      const lShinAng = lThighFwd - lKneeBend; // knee bend subtracts angle -> shin folds BACKWARD!
+      const lShinY = -Math.cos(lShinAng), lShinZ = Math.sin(lShinAng);
+      aimBone(rig.leftLeg, _qLUp, 0.03, lShinY, lShinZ, 0, lShinZ, -lShinY, blend, _qLLeg);
+      const lFtDir = rotYP(0, -0.38, 0.92, 0, lFootPitch);
+      const lFtUp = rotYP(0, 0.92, 0.38, 0, lFootPitch);
+      aimBone(rig.leftFoot, _qLLeg, lFtDir[0], lFtDir[1], lFtDir[2], lFtUp[0], lFtUp[1], lFtUp[2], blend, null);
+
+      // 6. Right Leg Chain (UpLeg -> Leg -> Foot)
+      const rThighY = -Math.cos(rThighFwd), rThighZ = Math.sin(rThighFwd);
+      aimBone(rig.rightUpLeg, _qHips, -rThighOut, rThighY, rThighZ, 0, rThighZ, -rThighY, blend, _qRUp);
+      const rShinAng = rThighFwd - rKneeBend;
+      const rShinY = -Math.cos(rShinAng), rShinZ = Math.sin(rShinAng);
+      aimBone(rig.rightLeg, _qRUp, -0.03, rShinY, rShinZ, 0, rShinZ, -rShinY, blend, _qRLeg);
+      const rFtDir = rotYP(0, -0.38, 0.92, 0, rFootPitch);
+      const rFtUp = rotYP(0, 0.92, 0.38, 0, rFootPitch);
+      aimBone(rig.rightFoot, _qRLeg, rFtDir[0], rFtDir[1], rFtDir[2], rFtUp[0], rFtUp[1], rFtUp[2], blend, null);
     },
 
     buildEnemyVisual(isBoss, isZombie = false) {
@@ -315,12 +446,16 @@
             // Attach a tactical 3D rifle in the soldier's right hand
             const gunScale = rig.hips && rig.hips.basePos.y > 10 ? 100 : 1;
             const rifle = new THREE.Group();
-            const rMat = new THREE.MeshStandardMaterial({ color: 0x1e242e, metalness: 0.75, roughness: 0.3 });
-            const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.06 * gunScale, 0.09 * gunScale, 0.68 * gunScale), rMat);
-            barrel.position.set(0, 0.06 * gunScale, 0.24 * gunScale);
-            const mag = new THREE.Mesh(new THREE.BoxGeometry(0.045 * gunScale, 0.16 * gunScale, 0.07 * gunScale), rMat);
-            mag.position.set(0, -0.05 * gunScale, 0.22 * gunScale);
-            rifle.add(barrel, mag);
+            const rMat = new THREE.MeshStandardMaterial({ color: 0x1e242e, metalness: 0.78, roughness: 0.28 });
+            const accent = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x450a0a, metalness: 0.5, roughness: 0.35 });
+            // rightHand local: +Y = barrel forward, +X = gun UP, +Z = palm inward
+            const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.08 * gunScale, 0.74 * gunScale, 0.055 * gunScale), rMat);
+            barrel.position.set(0.04 * gunScale, 0.22 * gunScale, 0.02 * gunScale);
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(0.025 * gunScale, 0.36 * gunScale, 0.04 * gunScale), accent);
+            rail.position.set(0.09 * gunScale, 0.20 * gunScale, 0.02 * gunScale);
+            const mag = new THREE.Mesh(new THREE.BoxGeometry(0.16 * gunScale, 0.07 * gunScale, 0.042 * gunScale), rMat);
+            mag.position.set(-0.07 * gunScale, 0.24 * gunScale, 0.02 * gunScale);
+            rifle.add(barrel, rail, mag);
             rig.rightHand.node.add(rifle);
           }
           // Apply initial combat pose immediately so frame 0 is never T-pose
@@ -558,10 +693,16 @@
                 const ak = akGltf.scene;
                 const ab = new THREE.Box3().setFromObject(ak);
                 const asz = new THREE.Vector3(); ab.getSize(asz);
-                const aScale = (0.82 / Math.max(0.05, asz.x, asz.z)) / norm;
+                const aScale = (0.84 / Math.max(0.05, asz.x, asz.z)) / norm;
                 ak.scale.setScalar(aScale);
-                ak.rotation.set(0, -Math.PI / 2, 0);
-                ak.position.set(0, 0.04 / norm, 0.16 / norm);
+                // Map AK +X (barrel) -> rightHand +Y (forward), AK +Y (top) -> rightHand +X (up), AK +Z -> rightHand -Z
+                const akM = new THREE.Matrix4().makeBasis(
+                  new THREE.Vector3(0, 1, 0),
+                  new THREE.Vector3(1, 0, 0),
+                  new THREE.Vector3(0, 0, -1)
+                );
+                ak.quaternion.setFromRotationMatrix(akM);
+                ak.position.set(0.04 / norm, 0.20 / norm, 0.02 / norm);
                 rig.rightHand.node.add(ak);
                 heroObj.handGun = ak;
               }, undefined, () => {});
@@ -669,10 +810,15 @@
         if (bot.rig.rightHand && bot.rig.rightHand.node) {
           const gunScale = bot.rig.hips && bot.rig.hips.basePos.y > 10 ? 100 : 1;
           const rifle = new THREE.Group();
-          const rMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.7, roughness: 0.3 });
-          const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.06 * gunScale, 0.09 * gunScale, 0.65 * gunScale), rMat);
-          barrel.position.set(0, 0.06 * gunScale, 0.24 * gunScale);
-          rifle.add(barrel);
+          const rMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.78, roughness: 0.28 });
+          const cyan = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, metalness: 0.5, roughness: 0.3 });
+          const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.08 * gunScale, 0.72 * gunScale, 0.055 * gunScale), rMat);
+          barrel.position.set(0.04 * gunScale, 0.22 * gunScale, 0.02 * gunScale);
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.025 * gunScale, 0.34 * gunScale, 0.04 * gunScale), cyan);
+          rail.position.set(0.09 * gunScale, 0.20 * gunScale, 0.02 * gunScale);
+          const mag = new THREE.Mesh(new THREE.BoxGeometry(0.15 * gunScale, 0.07 * gunScale, 0.042 * gunScale), rMat);
+          mag.position.set(-0.07 * gunScale, 0.24 * gunScale, 0.02 * gunScale);
+          rifle.add(barrel, rail, mag);
           bot.rig.rightHand.node.add(rifle);
         }
         this.updateProceduralIdle(bot.rig, 0);
